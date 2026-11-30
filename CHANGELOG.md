@@ -8,6 +8,11 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+### Modificado
+
+- A skill `node-app-ghcr` usa `npm run publish` para enviar a tag e oferece gates de validação no workflow.
+- A verificação automática de atualizações registra no output quando as fontes estão atualizadas, sem exibir notificação.
+
 ## [3.2.0] - 2026-11
 
 ### Adicionado

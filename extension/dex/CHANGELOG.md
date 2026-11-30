@@ -7,6 +7,10 @@ Semântico.
 
 ## [Não publicado]
 
+### Modificado
+
+- A verificação de atualizações na inicialização registra o resultado sem notificar quando todas as fontes estão atualizadas.
+
 ## [3.2.0] - 2026-11-27
 
 ### Adicionado

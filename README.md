@@ -65,7 +65,7 @@ publicações, releases ou criação de tags.
 A skill [node-app-ghcr](skills/node-app-ghcr/SKILL.md) configura, em projetos
 com `package.json`, incluindo APIs e front-ends Angular e React, um workflow para construir e publicar a imagem Docker da aplicação
 no GHCR ao enviar uma tag como `v1.0.0`. O workflow exige que a tag corresponda
-exatamente à versão do manifesto. A skill também adiciona `npm run release:tag`
+exatamente à versão do manifesto. A skill também adiciona `npm run publish`
 para criar e enviar essa tag, sem executar a publicação durante a configuração.
 
 A imagem é publicada para `linux/amd64` e `linux/arm64`, com QEMU ou uma
