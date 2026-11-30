@@ -340,50 +340,55 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   );
 
-  const checkSkillsUpdatesCommand = vscode.commands.registerCommand(
-    'dex.checkSkillsUpdates',
-    async () => {
-      try {
-        let total = 0;
-        let failures = 0;
-        for (const folder of [globalFolder, ...(vscode.workspace.workspaceFolders ?? [])]) {
-          let updates: Awaited<ReturnType<SourceService['checkUpdates']>>;
-          try {
-            updates = await sourceService.checkUpdates(folder);
-          } catch (error) {
-            failures++;
-            const message = error instanceof Error ? error.message : String(error);
-            outputChannel.appendLine(`Falha ao verificar “${folder.name}”: ${message}`);
-            continue;
-          }
-          total += updates.length;
-          for (const { source, commit } of updates) {
-            const key = ignoredRevisionKey(folder.uri.toString(), source, commit);
-            if (context.globalState.get<boolean>(key)) continue;
-            const choice = await vscode.window.showInformationMessage(
-              `Atualização disponível para “${source.id}” em ${folder.name} (${commit.slice(0, 12)}).`,
-              'Atualizar',
-              'Ignorar essa versão',
-            );
-            if (choice === 'Atualizar') {
-              await vscode.commands.executeCommand('dex.syncSource', { kind: 'source', folder, source });
-            } else if (choice === 'Ignorar essa versão') {
-              await context.globalState.update(key, true);
-            }
+  const checkSkillsUpdates = async (startup: boolean): Promise<void> => {
+    try {
+      let total = 0;
+      let failures = 0;
+      for (const folder of [globalFolder, ...(vscode.workspace.workspaceFolders ?? [])]) {
+        let updates: Awaited<ReturnType<SourceService['checkUpdates']>>;
+        try {
+          updates = await sourceService.checkUpdates(folder);
+        } catch (error) {
+          failures++;
+          const message = error instanceof Error ? error.message : String(error);
+          outputChannel.appendLine(`Falha ao verificar “${folder.name}”: ${message}`);
+          continue;
+        }
+        total += updates.length;
+        for (const { source, commit } of updates) {
+          const key = ignoredRevisionKey(folder.uri.toString(), source, commit);
+          if (context.globalState.get<boolean>(key)) continue;
+          const choice = await vscode.window.showInformationMessage(
+            `Atualização disponível para “${source.id}” em ${folder.name} (${commit.slice(0, 12)}).`,
+            'Atualizar',
+            'Ignorar essa versão',
+          );
+          if (choice === 'Atualizar') {
+            await vscode.commands.executeCommand('dex.syncSource', { kind: 'source', folder, source });
+          } else if (choice === 'Ignorar essa versão') {
+            await context.globalState.update(key, true);
           }
         }
-        if (failures) {
-          outputChannel.show(true);
-          void vscode.window.showWarningMessage(`Não foi possível verificar ${failures} destino(s). Consulte a saída Dex.`);
-        } else if (!total) void vscode.window.showInformationMessage('Todas as fontes de skills estão atualizadas.');
-      } catch (error) {
-        outputChannel.show(true);
-        const message = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(
-          `Não foi possível verificar atualizações das skills: ${message}`,
-        );
       }
-    },
+      if (failures) {
+        outputChannel.show(true);
+        void vscode.window.showWarningMessage(`Não foi possível verificar ${failures} destino(s). Consulte a saída Dex.`);
+      } else if (!total) {
+        const message = 'Todas as fontes de skills estão atualizadas.';
+        if (startup) outputChannel.appendLine(message);
+        else void vscode.window.showInformationMessage(message);
+      }
+    } catch (error) {
+      outputChannel.show(true);
+      const message = error instanceof Error ? error.message : String(error);
+      void vscode.window.showErrorMessage(
+        `Não foi possível verificar atualizações das skills: ${message}`,
+      );
+    }
+  };
+  const checkSkillsUpdatesCommand = vscode.commands.registerCommand(
+    'dex.checkSkillsUpdates',
+    () => checkSkillsUpdates(false),
   );
 
   const propagateKiroPermissionsCommand = vscode.commands.registerCommand(
@@ -452,7 +457,7 @@ export function activate(context: vscode.ExtensionContext): void {
     configChangeSubscription,
   );
 
-  void vscode.commands.executeCommand('dex.checkSkillsUpdates').then(undefined, (error: unknown) => {
+  void checkSkillsUpdates(true).then(undefined, (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     outputChannel.appendLine(
       `[${new Date().toISOString()}] Falha ao iniciar verificação de atualizações: ${message}`,

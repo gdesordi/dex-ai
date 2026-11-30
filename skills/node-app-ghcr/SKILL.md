@@ -13,9 +13,15 @@ Ler as instruções do repositório e inspecionar os manifests, workflows, scrip
 
 ## Resultado esperado
 
-Criar ou adaptar `.github/workflows/publish-app.yml` e adicionar ao manifesto da aplicação o script `release:tag`, preferencialmente chamando um arquivo Node `.cjs` em `scripts/`. Preservar automações existentes e adaptar nomes quando houver conflitos, documentando o comando efetivo.
+Criar ou adaptar `.github/workflows/publish-app.yml` e adicionar ao manifesto da aplicação o script `publish`, preferencialmente chamando um arquivo Node `.cjs` em `scripts/`. Preservar automações existentes; se `publish` já existir e tiver outra finalidade, apresentar o conflito e solicitar uma decisão antes de substituí-lo.
 
 A nova versão da aplicação é a versão **já definida** no `package.json`, identificada pela tag e pela imagem. Não incrementar a versão, publicar no npm, criar GitHub Release nem implantar a aplicação como efeito adicional. Configurar os arquivos não autoriza executar o script, criar tags ou fazer push.
+
+## Gates de validação
+
+Perguntar se o usuário deseja implementar um script `npm run check` para os gates de validação. Se aceitar, inspecionar os scripts e ferramentas existentes e incluir, no mínimo, a execução dos testes, propagando falhas com código diferente de zero. Avaliar outros gates pertinentes ao projeto, como lint, tipos ou build, e perguntar quais deles devem ser incluídos antes de adicioná-los. Preservar um `check` existente e negociar conflitos sem sobrescrever validações.
+
+Quando aceito, executar `npm run check` no workflow após instalar as dependências e antes de qualquer build, login ou publicação de imagem; uma falha deve impedir a publicação e a promoção. Respeitar o diretório da aplicação, o lockfile e o gerenciador do projeto. Se recusado, não criar o script nem incluí-lo no workflow; preservar validações preexistentes.
 
 ## Workflow GitHub Actions
 
@@ -55,11 +61,11 @@ Se não existir Dockerfile, criar um adequado aos scripts reais da aplicação, 
 
 ## Script npm de tag
 
-Implementar `npm run release:tag` sem comandos específicos de um shell, usando Node e `spawnSync`/`execFileSync` com arrays de argumentos para invocar Git. O script deve:
+Implementar `npm run publish` sem comandos específicos de um shell, usando Node e `spawnSync`/`execFileSync` com arrays de argumentos para invocar Git. O script deve:
 
 1. Resolver o caminho do manifesto em relação ao próprio script, independentemente do diretório atual, e aplicar a mesma validação de versão do workflow.
 2. Confirmar que está em um repositório Git, que há um commit `HEAD`, que o manifesto pertence ao repositório e que a árvore de trabalho está limpa, incluindo arquivos não rastreados. Verificar que a versão do manifesto em `HEAD` coincide com a versão lida, para não marcar uma versão ainda não commitada.
-3. Usar o remoto adotado pelo projeto, normalmente `origin`, e falhar se ele não estiver configurado ou se a consulta remota falhar. Resolver o upstream da branch atual e confirmar que o `HEAD` local já foi enviado ao remoto. Falhar se não houver upstream, se não for possível consultar o remoto ou se houver commits locais à frente do upstream. Fazer essa verificação antes de criar a tag, para impedir que ela aponte para alterações ainda não enviadas. Verificar também que `v${version}` não existe localmente nem no remoto. Não sobrescrever nem excluir tags existentes.
+3. Usar o remoto adotado pelo projeto, normalmente `origin`, e falhar se ele não estiver configurado ou se a consulta remota falhar. Resolver o upstream da branch atual, consultar a referência diretamente no remoto para evitar dados locais desatualizados e confirmar que o `HEAD` local já foi enviado ao remoto. Falhar se não houver upstream, se não for possível consultar o remoto ou se houver commits locais à frente do upstream. Fazer essa verificação antes de criar a tag, para impedir que ela aponte para alterações ainda não enviadas. Verificar também que `v${version}` não existe localmente nem no remoto. Não sobrescrever nem excluir tags existentes.
 4. Criar uma tag anotada `v${version}` no `HEAD` e enviar somente essa tag, com refspec explícito `refs/tags/<tag>:refs/tags/<tag>`. Não usar `--tags`, `--force`, nem enviar branches automaticamente.
 5. Propagar falhas do Git com saída diferente de zero. Se o push falhar após criar a tag local, informar que ela permanece local e mostrar o comando para reenviar somente essa tag. Não desfazer nem repetir a operação automaticamente.
 
@@ -67,14 +73,15 @@ O script não deve alterar o `package.json`, executar `npm version`, criar commi
 
 ## Documentação e validação
 
-Atualizar o README e o changelog conforme as regras do projeto. Explicar o fluxo: ajustar a versão pelo procedimento existente, commitar e enviar o código/configuração, executar `npm run release:tag` e acompanhar o Actions. Documentar os endereços da imagem versionada e de `latest`, a política de promoção apenas de versões estáveis com precedência maior e os requisitos de acesso ao GHCR; pacotes existentes precisam permitir escrita pelo repositório. Explicar que uma falha na promoção pode deixar a imagem versionada publicada sem atualizar `latest`. Não prometer que publicar a imagem torna o pacote público.
+Atualizar o README e o changelog conforme as regras do projeto. Explicar o fluxo: ajustar a versão pelo procedimento existente, commitar e enviar o código/configuração, executar `npm run publish` e acompanhar o Actions. Documentar os endereços da imagem versionada e de `latest`, a política de promoção apenas de versões estáveis com precedência maior e os requisitos de acesso ao GHCR; pacotes existentes precisam permitir escrita pelo repositório. Explicar que uma falha na promoção pode deixar a imagem versionada publicada sem atualizar `latest`. Não prometer que publicar a imagem torna o pacote público.
 
 Antes de concluir:
 
 - Validar JSON e YAML e executar as verificações exigidas pelo repositório. Conferir o gatilho, os caminhos da aplicação, a dependência da publicação em relação à validação, `push: true`, a preparação de QEMU ou alternativa verificada e se o build publica `linux/amd64` e `linux/arm64` sob a mesma tag.
 - Testar o validador com versão/tag iguais, divergentes, manifesto sem versão e versão inválida; confirmar que falhas impedem a publicação.
 - Testar a decisão de promoção com fixtures ou registry simulado, sem publicar no GHCR: `latest` ausente, candidata maior, menor, igual e pré-release; comparação `1.10.0` versus `1.9.0` e igualdade de precedência com build metadata. Simular candidata antiga terminando depois da nova e confirmar que `latest` não retrocede. Simular falhas de autenticação/rede, label ausente ou inválido e versões inconsistentes entre plataformas; confirmar que impedem a promoção. Conferir que consulta, comparação e escrita compartilham a mesma seção serializada e que a promoção usa o digest do build multi-plataforma.
-- Testar o script em um repositório temporário com remoto Git bare local: sucesso envia somente a tag correta; árvore suja, tag já existente e versão inválida falham sem push. Simular falha de push e confirmar a mensagem e permanência da tag local. Não testar contra o remoto real.
+- Quando gates forem aceitos, confirmar que `npm run check` executa os testes e que falhas interrompem o workflow antes da publicação; validar também os gates adicionais aprovados.
+- Testar o script em um repositório temporário com remoto Git bare local: sucesso envia somente a tag correta; árvore suja (incluindo arquivos não rastreados), commits locais ainda não enviados, tag já existente e versão inválida falham antes de criar ou enviar a tag. Simular falha de push e confirmar a mensagem e permanência da tag local. Não testar contra o remoto real.
 - Validar o build Docker quando o ambiente permitir; se não for possível, relatar essa limitação. Não publicar imagens como teste.
 - Revisar o diff e executar `git diff --check`. Informar os arquivos criados, o comando npm e a imagem configurada, separando verificações locais de execução remota ainda não realizada.
 
