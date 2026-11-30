@@ -7,10 +7,11 @@ Semântico.
 
 ## [Não publicado]
 
+## [3.2.1] - 2026-11-30
+
 ### Modificado
 
 - O comando `npm run check` da extensão também executa os testes automatizados.
-
 - A verificação de atualizações na inicialização registra o resultado sem notificar quando todas as fontes estão atualizadas.
 
 ## [3.2.0] - 2026-11-27

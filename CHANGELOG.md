@@ -8,10 +8,11 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+## [3.2.1] - 2026-11
+
 ### Modificado
 
 - O comando `npm run check` da extensão também executa os testes automatizados.
-
 - A skill `node-app-ghcr` usa `npm run publish` para enviar a tag e oferece gates de validação no workflow.
 - A verificação automática de atualizações registra no output quando as fontes estão atualizadas, sem exibir notificação.
 
