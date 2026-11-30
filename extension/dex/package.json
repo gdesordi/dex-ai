@@ -151,7 +151,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "check": "tsc --noEmit -p ./",
+    "check": "tsc --noEmit -p ./ && npm test",
     "test": "npm run compile && node --experimental-test-coverage --test out/test/*.test.js",
     "package": "vsce package",
     "publish": "vsce publish && ovsx publish"

@@ -29,7 +29,7 @@ local dessa pasta.
 
 - `npm run compile`: compila `src` para `out` e gera source maps.
 - `npm run watch`: recompila automaticamente durante o desenvolvimento.
-- `npm run check`: valida os tipos sem gerar arquivos.
+- `npm run check`: valida os tipos e executa os testes automatizados com cobertura.
 - `npm test`: compila e executa os testes automatizados e exibe ao final a
   cobertura de linhas, ramificações e funções dos arquivos carregados pelos
   testes. Arquivos não carregados não entram no percentual.
