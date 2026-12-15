@@ -12,7 +12,6 @@ Cada feature possui uma subpasta própria em `.specs/dex/<feature>/`.
     ├── readme.md
     └── <feature>/
         ├── <feature>.briefing.md
-        ├── <feature>.refinement-questionnaire.md
         ├── <feature>.refinement-questionnaire.json
         ├── <feature>.spec.md
         └── <feature>.plan.md
@@ -33,15 +32,10 @@ posteriores.
 
 ### Questionário de refinamento
 
-`<feature>.refinement-questionnaire.md` registra ambiguidades, sugestões e
-respostas. Perguntas marcadas como **Essencial** precisam ser respondidas antes
-da consolidação da especificação.
-
-`<feature>.refinement-questionnaire.json` espelha a estrutura do questionário,
-mantém as respostas usadas pela integração com a extensão Dex e registra o
-estado `pending`, `partially-answered` ou `answered`. A `dex-spec-manage` mantém
-as duas representações sincronizadas e trata divergências antes de consolidar a
-especificação.
+`<feature>.refinement-questionnaire.json` é a única fonte editável de
+perguntas e respostas, e registra o estado `pending`, `partially-answered` ou
+`answered`. Respostas existentes são preservadas por ID. Perguntas essenciais
+precisam ser respondidas antes da consolidação. Nenhuma cópia Markdown é gerada.
 
 ### Especificação
 
@@ -61,7 +55,10 @@ especificação consolidada e não substitui requisitos nem decisões de produto
    a primeira especificação e a mantém sincronizada com mudanças posteriores já
    aprovadas. Quando o briefing já está definido, o refinamento começa no mesmo
    turno.
-2. `dex-spec-plan` cria ou atualiza o plano de implementação dividido em fases.
+2. `dex-spec-plan` cria ou atualiza o plano em fases.
+3. Quando solicitada a execução, a skill conclui todo o trabalho elegível
+   no escopo e marca `[x]` após validar cada item; bloqueios não impedem as
+   tarefas independentes autorizadas.
 
 ## Regras
 

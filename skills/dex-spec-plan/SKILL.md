@@ -1,12 +1,18 @@
 ---
 name: dex-spec-plan
-description: Cria e atualiza planos de implementação divididos em fases a partir de especificações Dex consolidadas, gravando o resultado exclusivamente em `.specs/dex/nome-da-feature/nome-da-feature.plan.md`. Usar quando Codex precisar decompor uma feature especificada em etapas executáveis, ordenar dependências, indicar arquivos e componentes afetados, planejar testes e validações ou preparar um roteiro técnico antes de iniciar a implementação.
+description: Cria e atualiza planos de implementação em .specs/dex/ a partir de especificações Dex consolidadas. Usar também para iniciar, executar ou retomar uma fase, ou executar todas as fases quando solicitado, mantendo o checklist do plano atualizado.
 ---
 
 # Dex Spec Plan
 
 Transformar uma especificação consolidada em um roteiro técnico executável,
 dividido em fases verificáveis. Produzir o plano em português do Brasil.
+
+Distinguir planejamento de execução. Pedir para criar ou revisar um plano não
+autoriza implementação. “Inicie”, “execute”, “avance” ou “prossiga” com uma fase
+ou expressão equivalente autoriza trabalhar nela até o critério de conclusão,
+dentro do escopo. Quando a fase não for nomeada e o contexto for inequívoco,
+retomar a fase em andamento ou a primeira fase pendente elegível.
 
 ## Confirmar a entrada
 
@@ -50,7 +56,7 @@ Antes de escrever:
    `assets/specs-readme.md` desta skill para esse caminho.
 4. Preservar `.specs/dex/readme.md` sem alterações quando ele já existir.
 5. Ler `.specs/dex/readme.md` antes de continuar.
-6. Ler integralmente briefing, questionário e especificação da feature.
+6. Ler integralmente briefing, questionário JSON e especificação da feature.
 7. Ler o plano existente, quando houver, preservando tarefas já concluídas.
 8. Inspecionar código, manifests, contratos, traduções, migrações, testes e
    documentação relacionados.
@@ -169,6 +175,33 @@ Ao atualizar `<feature>.plan.md`:
 5. não marcar uma tarefa como concluída apenas porque o código parece existir;
 6. não usar o plano como changelog de decisões.
 
+## Executar o plano solicitado
+
+1. Localizar e ler o plano real da feature. Se ele não existir, informar a
+   ausência e não inventar fases para executar. Confirmar dependências, critérios
+   e o que já foi comprovado. Preservar o checklist e as alterações preexistentes.
+2. Para uma fase solicitada, executar todos os itens elegíveis dela, na ordem
+   das dependências, no mesmo turno sempre que possível. Para um pedido do plano
+   inteiro, avançar por todas as fases elegíveis. Não estender uma solicitação
+   de fase para outras fases sem autorização.
+3. Ao terminar e verificar uma tarefa, marcar sua própria caixa em
+   `<feature>.plan.md` com `[x]` no mesmo turno. Marcar validações separadamente
+   só depois de comprovadas. Não marcar como feito um teste não executado, item
+   parcial, bloqueado ou apenas descrito. Registrar a evidência ou impedimento
+   junto da tarefa quando isso for necessário para retomar.
+4. Diante de um bloqueio, tentar alternativas reversíveis dentro do escopo.
+   Se ainda depender de decisão, acesso ou confirmação, manter a caixa aberta,
+   anotar a dependência e continuar os itens independentes autorizados. Pular
+   dependentes bloqueados. Solicitar decisões em conjunto no final sempre que
+   possível; nunca contornar aprovações ou executar ações irreversíveis,
+   publicação, deploy ou efeitos externos sem a autorização necessária.
+5. Reavaliar as caixas da fase e seu critério de conclusão. Só declarar fase
+   concluída quando todos os itens aplicáveis e validações estiverem comprovados.
+   Só declarar plano concluído quando todas as fases e a definição de pronto
+   tiverem sido verificadas. Caso contrário, separar o concluído, o que ficou
+   pendente e o próximo passo, sem parar depois de uma entrega parcial se ainda
+   houver trabalho independente autorizado.
+
 ## Validar
 
 Antes de concluir:
@@ -186,6 +219,6 @@ produto.
 
 ## Concluir
 
-Informar o caminho do plano criado ou atualizado, resumir as fases e apontar
+Ao planejar, informar o caminho do plano, resumir as fases e apontar
 qualquer decisão que ainda impeça o início da implementação. Não declarar o
 plano pronto enquanto houver uma pendência material sem encaminhamento.

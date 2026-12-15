@@ -51,6 +51,14 @@ Para contribuir com o projeto, consulte o
 
 O histórico de mudanças do projeto está em [CHANGELOG.md](CHANGELOG.md).
 
+## Refinar e executar especificações Dex
+
+A skill [dex-spec-manage](skills/dex-spec-manage/SKILL.md) mantém as perguntas
+e respostas do refinamento no JSON. A skill
+[dex-spec-plan](skills/dex-spec-plan/SKILL.md) cria o plano em fases e, quando
+solicitada a execução, marca no plano as tarefas que foram concluídas e
+validadas. Bloqueios ficam anotados sem interromper tarefas independentes.
+
 ## Padronizar projetos Node.js
 
 A skill [node-project-standards](skills/node-project-standards/SKILL.md)

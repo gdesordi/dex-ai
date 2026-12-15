@@ -18,7 +18,6 @@ Usar uma pasta por feature:
     ├── readme.md
     └── <feature>/
         ├── <feature>.briefing.md
-        ├── <feature>.refinement-questionnaire.md
         ├── <feature>.refinement-questionnaire.json
         ├── <feature>.spec.md
         └── <feature>.plan.md
@@ -29,10 +28,9 @@ original, o questionário como registro de decisões e a especificação como
 descrição consolidada do comportamento atual aprovado. Não usar a especificação
 como changelog.
 
-O questionário possui duas representações coordenadas: o Markdown é a fonte de
-estrutura e texto das perguntas; o JSON é o contrato interativo e a fonte das
-respostas gravadas pela extensão Dex. Sempre criar ou atualizar as duas
-representações na mesma operação da skill.
+O arquivo `<feature>.refinement-questionnaire.json` é a única fonte editável
+da estrutura, das respostas e do estado do questionário. Não criar, atualizar
+nem sincronizar uma cópia em Markdown.
 
 Não criar nem atualizar o plano de implementação; esse artefato pertence a
 `dex-spec-plan`.
@@ -123,7 +121,7 @@ Antes de escrever:
 3. Se `.specs/dex/readme.md` não existir, copiar integralmente
    `assets/specs-readme.md` para esse caminho.
 4. Preservar `.specs/dex/readme.md` sem alterações quando ele já existir e lê-lo.
-5. Ler integralmente briefing, questionário Markdown, questionário JSON,
+5. Ler integralmente briefing, questionário JSON,
    especificação e plano existentes.
 6. Ler a fonte da mudança indicada pelo usuário somente quando ela não for um
    artefato de especificação fora de `.specs/dex/`.
@@ -150,14 +148,9 @@ criação inicial do briefing não impede iniciar uma delas no mesmo turno. Não
 escolher a operação apenas pelo verbo usado no pedido; inspecionar os artefatos
 existentes.
 
-Antes de avaliar se o questionário está respondido, executar **Importar
-respostas do JSON** sempre que o pedido depender das decisões do questionário.
-Isso inclui consolidar ou atualizar a especificação, gerar ou atualizar plano ou
-tarefas, e implementar a feature. Fazer essa sincronização automaticamente,
-mesmo que o usuário não tenha pedido para atualizar o questionário: não declarar
-que faltam respostas com base apenas no Markdown quando o JSON correspondente
-existir. Depois da sincronização, escolher a operação pelo estado atualizado dos
-artefatos e somente então executar ou encaminhar os próximos passos solicitados.
+Quando o pedido depender de decisões do questionário, ler e validar o JSON
+conforme **Manter o questionário JSON** antes de avaliar pendências. Isso
+inclui consolidar ou atualizar a spec, planejar e iniciar a implementação.
 
 ### 1. Refinar decisões abertas
 
@@ -166,11 +159,9 @@ resposta, ou quando uma mudança posterior introduzir ambiguidade material.
 
 1. Extrair fatos confirmados, contradições, lacunas e termos vagos.
 2. Confrontar as fontes com o comportamento e as convenções do projeto.
-3. Criar ou atualizar `<feature>.refinement-questionnaire.md`.
-4. Criar ou atualizar o JSON correspondente conforme **Manter o questionário
-   JSON**.
-5. Não criar nem alterar a especificação como se a decisão estivesse fechada.
-6. Informar quais respostas essenciais impedem a consolidação.
+3. Criar ou atualizar diretamente o JSON conforme **Manter o questionário JSON**.
+4. Não criar nem alterar a especificação como se a decisão estivesse fechada.
+5. Informar quais respostas essenciais impedem a consolidação.
 
 ### 2. Consolidar a primeira especificação
 
@@ -178,14 +169,11 @@ Usar quando não existir `.spec.md` e todas as perguntas essenciais estiverem
 respondidas. Um pedido para “atualizar a spec” depois de responder o questionário
 deve entrar nesta operação, mesmo que a especificação ainda não exista.
 
-1. Sincronizar primeiro as respostas do JSON para o Markdown conforme
-   **Importar respostas do JSON**.
+1. Ler e validar as respostas no JSON.
 2. Resolver cada requisito conforme as respostas, inclusive `manter sugestão`.
 3. Criar `<feature>.spec.md`.
-4. Remover pendências resolvidas.
-5. Preservar as duas representações do questionário respondido como registro
-   das decisões.
-6. Manter como pendência apenas questão nova e realmente bloqueante, explicando
+4. Remover pendências resolvidas da especificação, preservando o JSON respondido.
+5. Manter como pendência apenas questão nova e realmente bloqueante, explicando
    por que surgiu.
 
 ### 3. Atualizar uma especificação consolidada
@@ -199,8 +187,7 @@ correção editorial.
 
 Para cada mudança confirmada:
 
-1. sincronizar primeiro as respostas do JSON para o Markdown quando o pedido
-   envolver atualização, sincronização ou consolidação;
+1. ler diretamente as respostas do JSON antes de atualizar ou consolidar;
 2. localizar todas as seções afetadas;
 3. substituir requisitos obsoletos em vez de apenas acrescentar exceções;
 4. revisar escopo, requisitos, regras, erros e falhas parciais;
@@ -212,41 +199,16 @@ Preservar estrutura e terminologia existentes quando continuarem corretas.
 Renumerar critérios de aceitação somente para evitar duplicidade ou referências
 quebradas.
 
-## Escrever o questionário
-
-Começar com:
-
-```markdown
-# Questionário de Refinamento — <Nome da feature>
-
-## Como responder
-
-Responda abaixo de cada pergunta, mantendo a numeração. Respostas curtas são
-suficientes. Quando a sugestão estiver adequada, responda `manter sugestão`.
-Itens marcados como **Essencial** afetam diretamente a implementação.
-```
-
-Agrupar perguntas por assunto e numerá-las hierarquicamente. Para cada pergunta:
-
-- perguntar apenas uma decisão;
-- explicar a ambiguidade quando ela não for óbvia;
-- marcar **Essencial** quando a resposta alterar escopo, comportamento, dados,
-  segurança, compatibilidade ou critérios de aceitação;
-- oferecer uma sugestão objetiva e coerente com o projeto;
-- terminar com `Resposta:` em uma linha própria.
-
-Evitar perguntas respondidas pelas fontes ou pelo código. Preferir poucas
-perguntas de alto impacto. Fazer inferências somente para detalhes reversíveis e
-de baixo impacto, identificando-as como decisões técnicas na especificação.
-
-Depois de criar ou alterar o Markdown, executar **Manter o questionário JSON**
-antes de concluir a operação.
-
 ## Manter o questionário JSON
 
-Usar o caminho
-`.specs/dex/<feature>/<feature>.refinement-questionnaire.json`, ao lado do
-Markdown correspondente. O contrato inicial é:
+Usar exclusivamente
+`.specs/dex/<feature>/<feature>.refinement-questionnaire.json`.
+Agrupar perguntas por assunto, pedir uma decisão por pergunta, explicar
+ambiguidades relevantes e sugerir uma alternativa objetiva. Uma questão é
+essencial quando pode mudar escopo, dados, segurança, compatibilidade,
+comportamento ou critérios de aceitação. Evitar repetir perguntas respondidas.
+
+O contrato inicial é:
 
 ```json
 {
@@ -267,67 +229,39 @@ Markdown correspondente. O contrato inicial é:
 }
 ```
 
-Regras do contrato:
+Regras do contrato e da atualização:
 
-- usar `schemaVersion` numérico igual a `1`;
-- usar em `feature` o nome normalizado da pasta;
-- preservar no array `questions` a ordem do Markdown;
-- representar `id`, `section`, `text`, `essential` e `suggestion` conforme o
-  Markdown;
-- usar `answer: null` para questão sem resposta e uma string não vazia para
-  questão respondida;
-- aceitar `manter sugestão` como resposta e resolvê-la conforme a sugestão da
-  mesma questão durante a consolidação;
-- correlacionar respostas por `id`, nunca somente pela posição no array;
-- ao atualizar a estrutura, preservar a resposta existente de todo `id` que
-  continuar presente, inclusive quando texto, seção ou sugestão mudarem;
-- quando o JSON ainda não existir, copiar para `answer` a resposta não vazia já
-  registrada no Markdown e usar `null` somente nas questões sem resposta;
-- iniciar questões novas com `answer: null` e remover do JSON questões que não
-  existirem mais no Markdown;
-- recusar atualização de JSON inválido ou com `schemaVersion` diferente de `1`,
-  explicar a pendência e nunca sobrescrever o arquivo incompatível.
-
-Calcular `status` considerando todas as questões, essenciais ou não:
-
-- `pending`: nenhuma questão possui resposta;
-- `partially-answered`: pelo menos uma, mas não todas, possui resposta;
-- `answered`: todas as questões possuem resposta.
-
-O status é sempre derivado das respostas. Não preservar manualmente um status
-que contradiga o conteúdo de `questions`.
-
-## Importar respostas do JSON
-
-Quando o pedido depender das decisões do questionário, ler o JSON correspondente
-e sincronizá-lo com o Markdown antes de avaliar pendências, escrever a
-especificação, planejar tarefas ou iniciar a implementação. Considerar como
-dependentes, no mínimo, pedidos para atualizar, sincronizar ou consolidar a spec,
-gerar ou atualizar plano ou tarefas, e implementar a feature. Não exigir um
-pedido explícito de sincronização.
-
-Validar `schemaVersion`, campos obrigatórios, tipos, valores de `status`, IDs
-únicos e o status derivado. Diante de JSON inválido ou incompatível, informar o
-problema sem alterar o JSON nem o Markdown.
-
-Para cada questão correlacionada por `id`:
-
-- se somente o JSON possuir resposta, copiá-la para a linha `Resposta:` do
-  Markdown;
-- se JSON e Markdown possuírem a mesma resposta, preservar o valor;
-- se ambos possuírem respostas diferentes e não vazias, apresentar o conflito
-  e solicitar qual resposta deve prevalecer antes de sobrescrever qualquer uma;
-- se a decisão do usuário escolher a resposta do Markdown, atualizar também o
-  JSON para restabelecer a equivalência;
-- depois de importar ou resolver conflitos, recalcular e persistir o status.
-
-Se o JSON válido contiver todas as respostas e o Markdown ainda estiver vazio ou
-incompleto, atualizar o Markdown automaticamente e continuar o fluxo solicitado
-no mesmo turno. Não informar que o questionário está pendente com base no estado
-anterior do Markdown.
-
-Não consolidar a especificação enquanto existir conflito não resolvido em uma
-pergunta essencial.
+- Usar `schemaVersion: 1` e o nome normalizado da pasta em `feature`.
+- Validar os campos obrigatórios, tipos e IDs únicos antes de editar. Se o
+  arquivo for inválido, incompatível ou ilegível, relatar e não o sobrescrever.
+- Antes de montar a atualização, ler o JSON existente e identificar todas as
+  respostas não vazias. Correlacionar por ID estável, nunca pela posição.
+  Relê-lo imediatamente antes de salvar; se mudou, reconciliar com a versão
+  mais recente e revalidar, sem apagar respostas escritas em paralelo.
+- Manter o ID de cada decisão existente mesmo ao reordenar perguntas ou
+  mover seções. Preservar respostas não vazias literalmente. Não remover
+  perguntas respondidas nem reutilizar seus IDs para outra decisão. Só
+  substituir uma resposta quando o usuário solicitar expressamente.
+- Se uma alteração mudar o sentido da decisão ou a sugestão de uma questão
+  respondida com `manter sugestão`, preservar também a pergunta e sua
+  sugestão originais e abrir uma nova questão com ID diferente. Isso evita
+  reinterpretar retroativamente uma resposta pelo novo contexto.
+- Questão nova começa com `answer: null`. Resposta preenchida é uma string
+  não vazia. Não transformar sugestão em resposta sem decisão do usuário.
+- Se existir um questionário Markdown legado e não houver JSON, importá-lo
+  uma única vez, preservando os IDs e respostas, sem modificar o original.
+  Se já houver JSON e o legado contiver respostas que faltam nele ou
+  discordam, não migrar silenciosamente: apontar a divergência e obter a
+  decisão do usuário antes de alterar a questão afetada. Nunca recriar o
+  Markdown.
+- Derivar `status` de todas as perguntas: `pending` se nenhuma foi
+  respondida (inclusive array vazio); `partially-answered` se algumas;
+  `answered` se todas. Não usar o status global como substituto para
+  conferir as respostas essenciais: perguntas opcionais em branco não
+  impedem a consolidação.
+- Ao consolidar, resolver `manter sugestão` pela sugestão registrada na
+  mesma questão. Não consolidar quando faltar uma decisão essencial ou
+  quando ela estiver em conflito.
 
 ## Avaliar mudanças posteriores
 
@@ -383,7 +317,7 @@ referenciar caminhos e contratos reais quando isso ajudar a implementação.
 ## Preservar rastreabilidade
 
 - Não modificar `<feature>.briefing.md` retroativamente.
-- Preservar respostas existentes nas duas representações do questionário.
+- Preservar as respostas existentes no JSON e o Markdown legado, caso exista.
 - Não criar changelog dentro da pasta da feature.
 - Não copiar grandes trechos de código para a especificação.
 - Diferenciar comportamento aprovado de detalhe de implementação.
