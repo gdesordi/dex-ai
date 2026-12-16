@@ -8,6 +8,16 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+## [3.3.2] - 2026-12
+
+### Adicionado
+
+- O pipeline exige que PRs para a main aumentem a versão da extensão.
+
+### Modificado
+
+- As actions do pipeline da extensão usam versões com runtime Node.js 24.
+
 ## [3.3.1] - 2026-12
 
 ### Modificado
