@@ -50,6 +50,10 @@ Para desenvolver a extensão, use Node.js 24, conforme o `.nvmrc` na raiz.
 Para contribuir com o projeto, consulte o
 [guia de desenvolvimento](README.dev.md).
 
+Todo pull request para `main` deve definir em `extension/dex/package.json` uma
+versão estável da extensão maior que a versão presente na `main`. O pipeline
+valida essa condição mesmo quando o PR altera somente outros arquivos.
+
 O histórico de mudanças do projeto está em [CHANGELOG.md](CHANGELOG.md).
 
 ## Refinar e executar especificações Dex

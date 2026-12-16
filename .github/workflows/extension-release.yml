@@ -35,19 +35,22 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run package -- --out dex.vsix
-      - name: Verificar avanço de versão na main
+      - name: Verificar avanço de versão da extensão
         id: version
-        if: github.event_name == 'push' && github.repository == 'gdesordi/dex-ai' && github.ref == 'refs/heads/main' && !github.event.forced
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository == 'gdesordi/dex-ai' && github.ref == 'refs/heads/main' && !github.event.forced)
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           node --input-type=module <<'JS'
           import { execFileSync } from 'node:child_process';
           import { appendFileSync, readFileSync } from 'node:fs';
 
-          const before = process.env.BEFORE_SHA;
+          const isPullRequest = process.env.EVENT_NAME === 'pull_request';
+          const before = isPullRequest ? process.env.BASE_SHA : process.env.BEFORE_SHA;
           if (!/^[0-9a-f]{40}$/.test(before) || /^0+$/.test(before)) {
-            throw new Error('Não foi possível identificar a revisão anterior da main.');
+            throw new Error('Não foi possível identificar a revisão de referência da main.');
           }
 
           const previous = JSON.parse(execFileSync('git', [
@@ -64,6 +67,9 @@ jobs:
           const oldParts = parts(previous);
           const newParts = parts(current);
           const changed = newParts.findIndex((n, i) => n !== oldParts[i]);
+          if (isPullRequest && (changed === -1 || newParts[changed] < oldParts[changed])) {
+            throw new Error(`A versão da extensão no PR (${current}) deve ser maior que a da main (${previous}).`);
+          }
           if (changed !== -1 && newParts[changed] < oldParts[changed]) {
             throw new Error('A versão da extensão não pode diminuir na main.');
           }

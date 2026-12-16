@@ -9,6 +9,10 @@ Semântico.
 
 ## [3.3.2] - 2026-12-16
 
+### Adicionado
+
+- O pipeline exige aumento da versão da extensão em PRs para a main.
+
 ### Modificado
 
 - As actions do pipeline de publicação usam versões com runtime Node.js 24.
