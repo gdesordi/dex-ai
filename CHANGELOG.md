@@ -8,6 +8,14 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+## [3.3.1] - 2026-12
+
+### Modificado
+
+- O desenvolvimento e os pipelines da extensão usam Node.js 24, definido em `.nvmrc`.
+
+## [3.3.0] - 2026-12
+
 ### Adicionado
 
 - Fluxo de validação em PRs e publicação da extensão nas duas lojas após aumento de versão na main.

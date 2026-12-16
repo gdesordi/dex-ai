@@ -7,6 +7,12 @@ Semântico.
 
 ## [Não publicado]
 
+## [3.3.1] - 2026-12-16
+
+### Modificado
+
+- O desenvolvimento e os pipelines da extensão usam Node.js 24, definido em `.nvmrc`.
+
 ## [3.2.1] - 2026-11-30
 
 ### Modificado
