@@ -1,0 +1,115 @@
+name: Validação e publicação da extensão Dex
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'extension/dex/**'
+      - '.github/workflows/extension-release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validar e empacotar extensão
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension/dex
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: extension/dex/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run package -- --out dex.vsix
+      - name: Verificar avanço de versão na main
+        id: version
+        if: github.event_name == 'push' && github.repository == 'gdesordi/dex-ai' && github.ref == 'refs/heads/main' && !github.event.forced
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { appendFileSync, readFileSync } from 'node:fs';
+
+          const before = process.env.BEFORE_SHA;
+          if (!/^[0-9a-f]{40}$/.test(before) || /^0+$/.test(before)) {
+            throw new Error('Não foi possível identificar a revisão anterior da main.');
+          }
+
+          const previous = JSON.parse(execFileSync('git', [
+            'show', before + ':extension/dex/package.json'
+          ], { encoding: 'utf8' })).version;
+          const current = JSON.parse(readFileSync('package.json', 'utf8')).version;
+          function parts(version) {
+            if (typeof version !== 'string' || !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) {
+              throw new Error('Para publicar, use uma versão estável X.Y.Z.');
+            }
+            return version.split('.').map(n => BigInt(n));
+          }
+
+          const oldParts = parts(previous);
+          const newParts = parts(current);
+          const changed = newParts.findIndex((n, i) => n !== oldParts[i]);
+          if (changed !== -1 && newParts[changed] < oldParts[changed]) {
+            throw new Error('A versão da extensão não pode diminuir na main.');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, 'release=' + (changed !== -1) + '\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.release == 'true'
+        with:
+          name: dex-vsix
+          path: extension/dex/dex.vsix
+          if-no-files-found: error
+
+  publish:
+    name: Publicar nas lojas
+    needs: validate
+    if: github.event_name == 'push' && github.repository == 'gdesordi/dex-ai' && github.ref == 'refs/heads/main' && needs.validate.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment: extension-publish
+    defaults:
+      run:
+        working-directory: extension/dex
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: extension/dex/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dex-vsix
+          path: extension/dex
+      - name: Verificar configuração das duas lojas
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          test -n "$VSCE_PAT" || { echo 'Configure VSCE_PAT no ambiente extension-publish.'; exit 1; }
+          test -n "$OVSX_PAT" || { echo 'Configure OVSX_PAT no ambiente extension-publish.'; exit 1; }
+      - name: Publicar no Visual Studio Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --no-install vsce publish --packagePath dex.vsix --skip-duplicate
+      - name: Publicar no Open VSX Registry
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --no-install ovsx publish --packagePath dex.vsix --skip-duplicate

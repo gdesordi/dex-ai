@@ -8,6 +8,17 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+### Adicionado
+
+- Fluxo de validação em PRs e publicação da extensão nas duas lojas após aumento de versão na main.
+
+### Modificado
+
+- Questionários Dex são mantidos apenas no JSON, preservando respostas por ID (#28).
+- A execução solicitada de uma fase ou do plano inteiro atualiza o checklist,
+  continua o trabalho independente e registra bloqueios sem simular conclusão
+  (#29, #30).
+
 ## [3.2.1] - 2026-11
 
 ### Modificado

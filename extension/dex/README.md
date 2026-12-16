@@ -171,7 +171,7 @@ local isolada.
 
 ## Questionários de especificação
 
-A skill `dex-spec-manage` mantém cada questionário em Markdown e no arquivo
+A skill `dex-spec-manage` mantém cada questionário exclusivamente no arquivo
 `<feature>.refinement-questionnaire.json`. Ao executar o comando de resposta, a
 extensão procura esses arquivos em todas as pastas do workspace, apresenta os
 pendentes primeiro e também permite revisar questionários já respondidos.
@@ -183,7 +183,7 @@ salvas. Arquivos inválidos ou com versão de schema incompatível não são
 alterados; os detalhes ficam no canal de saída **Dex**.
 
 Depois de responder, solicite à `dex-spec-manage` que sincronize ou consolide a
-spec para transportar as respostas do JSON ao questionário Markdown.
+spec usando as respostas diretamente do JSON.
 
 Os comandos acompanham o idioma do editor em inglês ou português do Brasil.
 Nenhuma fonte é consultada ou sincronizada automaticamente durante a ativação.
