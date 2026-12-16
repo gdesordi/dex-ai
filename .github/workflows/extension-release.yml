@@ -8,6 +8,7 @@ on:
     paths:
       - 'extension/dex/**'
       - '.github/workflows/extension-release.yml'
+      - '.nvmrc'
 
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: extension/dex/package-lock.json
       - run: npm ci
@@ -90,7 +91,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: extension/dex/package-lock.json
       - run: npm ci

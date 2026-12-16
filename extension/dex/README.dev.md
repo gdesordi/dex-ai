@@ -6,7 +6,7 @@ extensão. A documentação voltada ao usuário está no `README.md`.
 ## Pré-requisitos
 
 - Visual Studio Code 1.95 ou superior
-- Node.js e npm
+- Node.js 24 e npm; a versão está indicada no `.nvmrc` da raiz do repositório.
 
 ## Preparação
 

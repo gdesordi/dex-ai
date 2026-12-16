@@ -86,6 +86,9 @@ Não crie commit, tag, release ou publicação sem solicitação explícita.
 
 ## Validação da extensão
 
+Use Node.js 24, conforme o `.nvmrc` na raiz do repositório. O workflow da
+extensão usa a mesma versão para validar, empacotar e publicar.
+
 Execute em `extension/dex/`:
 
 ```sh

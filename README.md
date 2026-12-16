@@ -46,6 +46,7 @@ uma skill com o mesmo nome.
 Para a lista completa de comandos e opções, consulte o
 [README da extensão](extension/dex/README.md).
 
+Para desenvolver a extensão, use Node.js 24, conforme o `.nvmrc` na raiz.
 Para contribuir com o projeto, consulte o
 [guia de desenvolvimento](README.dev.md).
 
