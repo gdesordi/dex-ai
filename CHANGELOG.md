@@ -8,6 +8,8 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+## [3.3.2] - 2026-12
+
 ### Modificado
 
 - As actions do pipeline da extensão usam versões com runtime Node.js 24.

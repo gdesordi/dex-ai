@@ -7,6 +7,12 @@ Semântico.
 
 ## [Não publicado]
 
+## [3.3.2] - 2026-12-16
+
+### Modificado
+
+- As actions do pipeline de publicação usam versões com runtime Node.js 24.
+
 ## [3.3.1] - 2026-12-16
 
 ### Modificado
