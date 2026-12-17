@@ -12,22 +12,42 @@
     },
     {
       "id": "gct",
-      "label": "GCT (GR)",
-      "description": "Catálogo de skills do GCT",
+      "label": "GR (Protheus)",
+      "description": "Catálogo de skills do GR (Protheus)",
       "repository": "https://github.com/sordi-totvs/gct-resources",
       "ref": "main",
-      "path": "ai-resources/skills",
-      "agentsPath": "ai-resources/agents",
+      "path": "ai-resources/protheus/skills",
+      "agentsPath": "ai-resources/protheus/agents",
+      "enabled": false
+    },
+    {
+      "id": "gr-protheus",
+      "label": "GR (Protheus)",
+      "description": "Catálogo de skills do GR (Protheus)",
+      "repository": "https://github.com/sordi-totvs/gct-resources",
+      "ref": "main",
+      "path": "ai-resources/protheus/skills",
+      "agentsPath": "ai-resources/protheus/agents",
+      "enabled": true
+    },
+    {
+      "id": "gr",
+      "label": "GR (Plataforma)",
+      "description": "Catálogo de skills do GR (Plataforma)",
+      "repository": "https://github.com/sordi-totvs/gct-resources",
+      "ref": "main",
+      "path": "ai-resources/gr/skills",
+      "agentsPath": "ai-resources/gr/agents",
       "enabled": true
     },
     {
       "id": "gct-staging",
-      "label": "GCT Staging (GR)",
+      "label": "GR (Protheus) - Staging",
       "description": "Catálogo de skills do GCT na branch staging",
       "repository": "https://github.com/sordi-totvs/gct-resources",
       "ref": "staging",
-      "path": "ai-resources/skills",
-      "agentsPath": "ai-resources/agents",
+      "path": "ai-resources/protheus/skills",
+      "agentsPath": "ai-resources/protheus/agents",
       "enabled": true
     },
     {
