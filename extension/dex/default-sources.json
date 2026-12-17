@@ -46,8 +46,8 @@
       "description": "Catálogo de skills do GCT na branch staging",
       "repository": "https://github.com/sordi-totvs/gct-resources",
       "ref": "staging",
-      "path": "ai-resources/protheus/skills",
-      "agentsPath": "ai-resources/protheus/agents",
+      "path": "ai-resources/gr-protheus/skills",
+      "agentsPath": "ai-resources/gr-protheus/agents",
       "enabled": true
     },
     {
