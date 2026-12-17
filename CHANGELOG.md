@@ -8,6 +8,8 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+## [3.3.3] - 2026-12
+
 ### Corrigido
 
 - A validação de versão em PRs ignora alterações fora da extensão e mudanças
