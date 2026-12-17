@@ -44,7 +44,8 @@ npm run check
 - Mantenha `CHANGELOG.md`, na raiz do repositório, no padrão Keep a Changelog
   para registrar mudanças relevantes de todo o projeto, incluindo extensão e
   catálogo de skills. As datas de versões publicadas usam o formato `YYYY-MM`.
-- Não crie commit, tag, release ou publicação sem solicitação explícita.
+- Crie um commit ao concluir cada conjunto de alterações.
+- Não crie tag, release ou publicação sem solicitação explícita.
 
 ## Documentação e estilo
 

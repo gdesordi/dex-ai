@@ -8,6 +8,11 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+### Corrigido
+
+- A validação de versão em PRs ignora alterações fora da extensão e mudanças
+  isoladas em `extension/dex/default-sources.json`.
+
 ## [3.3.2] - 2026-12
 
 ### Adicionado

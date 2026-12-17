@@ -53,6 +53,18 @@ jobs:
             throw new Error('Não foi possível identificar a revisão de referência da main.');
           }
 
+          if (isPullRequest) {
+            const changes = execFileSync('git', [
+              'diff', '--name-only', '--no-renames', '-z', before, 'HEAD', '--',
+              'extension/dex/', ':(exclude)extension/dex/default-sources.json'
+            ]);
+            if (changes.length === 0) {
+              console.log('Nenhum arquivo da extensão que exija nova versão foi alterado.');
+              appendFileSync(process.env.GITHUB_OUTPUT, 'release=false\n');
+              process.exit(0);
+            }
+          }
+
           const previous = JSON.parse(execFileSync('git', [
             'show', before + ':extension/dex/package.json'
           ], { encoding: 'utf8' })).version;
