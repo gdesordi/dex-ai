@@ -12,7 +12,7 @@
     },
     {
       "id": "gct",
-      "label": "GR (Protheus)",
+      "label": "GR (Protheus) - Legado",
       "description": "Catálogo de skills do GR (Protheus)",
       "repository": "https://github.com/sordi-totvs/gct-resources",
       "ref": "main",
@@ -37,7 +37,6 @@
       "repository": "https://github.com/sordi-totvs/gct-resources",
       "ref": "main",
       "path": "ai-resources/gr/skills",
-      "agentsPath": "ai-resources/gr/agents",
       "enabled": true
     },
     {
