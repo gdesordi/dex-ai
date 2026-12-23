@@ -76,3 +76,13 @@ test('identifica a revisão instalada pela configuração e pelo commit', () => 
   assert.notEqual(key, sourceRevisionKey({ ...source, path: 'other' }, 'a'.repeat(40)));
   assert.notEqual(key, sourceRevisionKey(source, 'b'.repeat(40)));
 });
+
+test('pluginPath integra identidade e invalida cache de outro pacote', () => {
+  const plugin = { ...source, path: null, pluginPath: 'team' };
+  const cached = { ...metadata, sourcePath: null, pluginPath: 'team' };
+  assert.equal(isSourceRevisionCurrent(plugin, cached, metadata.resolvedCommit), true);
+  const changed = { ...plugin, pluginPath: 'stacks/tlpp' };
+  assert.equal(isSourceRevisionCurrent(changed, cached, metadata.resolvedCommit), false);
+  assert.notEqual(sourceRevisionKey(plugin, metadata.resolvedCommit), sourceRevisionKey(changed, metadata.resolvedCommit));
+  assert.notEqual(ignoredRevisionKey('workspace', plugin, metadata.resolvedCommit), ignoredRevisionKey('workspace', changed, metadata.resolvedCommit));
+});

@@ -13,6 +13,7 @@ export class SourceStorage {
     agentCatalog: DownloadedCatalog | undefined,
     skillCount: number,
     agentCount: number,
+    additional: { instructions?: DownloadedCatalog; mcp?: DownloadedCatalog } = {},
   ): Promise<SourceMetadata> {
     const sourceRoot = this.getSourceRoot(workspaceFolder, source.id);
     const activeUri = vscode.Uri.joinPath(sourceRoot, 'active');
@@ -26,6 +27,8 @@ export class SourceStorage {
       for (const [kind, catalog] of [
         ['skills', skillCatalog],
         ['agents', agentCatalog],
+        ['instructions', additional.instructions],
+        ['mcp', additional.mcp],
       ] as const) {
         if (!catalog) continue;
         for (const [path, contents] of catalog.files) {
@@ -35,6 +38,25 @@ export class SourceStorage {
         }
       }
 
+      const metadata: SourceMetadata = {
+        sourceId: source.id,
+        provider: source.provider,
+        repository: source.repository,
+        requestedRef: source.ref,
+        sourcePath: source.path,
+        pluginPath: source.pluginPath,
+        agentsPath: source.agentsPath,
+        instructionsPath: source.instructionsPath,
+        mcpPath: source.mcpPath,
+        resolvedCommit: skillCatalog.resolvedCommit,
+        syncedAt: new Date().toISOString(),
+        skillCount,
+        agentCount,
+      };
+      await vscode.workspace.fs.writeFile(
+        vscode.Uri.joinPath(temporaryUri, 'metadata.json'),
+        new TextEncoder().encode(`${JSON.stringify(metadata, undefined, 2)}\n`),
+      );
       const hadActive = await uriExists(activeUri);
       if (hadActive) {
         await vscode.workspace.fs.rename(activeUri, backupUri);
@@ -48,21 +70,6 @@ export class SourceStorage {
         throw error;
       }
 
-      const metadata: SourceMetadata = {
-        sourceId: source.id,
-        repository: source.repository,
-        requestedRef: source.ref,
-        sourcePath: source.path,
-        agentsPath: source.agentsPath,
-        resolvedCommit: skillCatalog.resolvedCommit,
-        syncedAt: new Date().toISOString(),
-        skillCount,
-        agentCount,
-      };
-      await vscode.workspace.fs.writeFile(
-        vscode.Uri.joinPath(sourceRoot, 'metadata.json'),
-        new TextEncoder().encode(`${JSON.stringify(metadata, undefined, 2)}\n`),
-      );
       await deleteIfPresent(backupUri);
       return metadata;
     } catch (error) {
@@ -75,20 +82,14 @@ export class SourceStorage {
     workspaceFolder: vscode.WorkspaceFolder,
     sourceId: string,
   ): Promise<SourceMetadata | undefined> {
-    try {
-      const contents = await vscode.workspace.fs.readFile(
-        vscode.Uri.joinPath(
-          this.getSourceRoot(workspaceFolder, sourceId),
-          'metadata.json',
-        ),
-      );
-      return JSON.parse(new TextDecoder().decode(contents)) as SourceMetadata;
-    } catch (error) {
-      if (isFileNotFound(error)) {
-        return undefined;
-      }
-      throw error;
+    const root = this.getSourceRoot(workspaceFolder, sourceId);
+    for (const uri of [vscode.Uri.joinPath(root, 'active', 'metadata.json'), vscode.Uri.joinPath(root, 'metadata.json')]) {
+      try {
+        const contents = await vscode.workspace.fs.readFile(uri);
+        return JSON.parse(new TextDecoder().decode(contents)) as SourceMetadata;
+      } catch (error) { if (!isFileNotFound(error)) throw error; }
     }
+    return undefined;
   }
 
   getActiveUri(

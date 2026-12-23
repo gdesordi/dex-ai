@@ -110,7 +110,7 @@ function sourceMatchesDefaultCatalog(
   return (
     source.repository === defaultSource.repository &&
     source.ref === defaultSource.ref &&
-    source.path === defaultSource.path
+    source.path === defaultSource.path && source.pluginPath === defaultSource.pluginPath
   );
 }
 
@@ -124,12 +124,22 @@ function parseSource(value: unknown, index: number): SyncSource {
     );
   }
 
-  const repository = normalizeGitHubRepository(
+  const repository = normalizeRepository(
     requireString(source.repository, label, 'repository'),
     label,
   );
+  if (source.provider !== undefined && source.provider !== 'git' && source.provider !== 'github') {
+    throw new SyncConfigError(`${label}, campo “provider”: use git ou github`);
+  }
+  if (source.provider === 'github' && !repository.startsWith('https://github.com/')) throw new SyncConfigError('provider github exige URL do GitHub');
   const ref = validateGitRef(requireString(source.ref, label, 'ref'), label);
-  const path = validateRepositoryPath(
+  const pluginPath = source.pluginPath === undefined ? undefined :
+    source.pluginPath === '.' ? '.' : validateRepositoryPath(requireString(source.pluginPath, label, 'pluginPath'), label, 'pluginPath');
+  if (pluginPath && ((source.path !== undefined && source.path !== null) ||
+      ['agentsPath', 'instructionsPath', 'mcpPath'].some(key => source[key] !== undefined))) {
+    throw new SyncConfigError(`${label}: pluginPath não pode ser combinado com caminhos de catálogos manuais`);
+  }
+  const path = source.path === null || pluginPath ? null : validateRepositoryPath(
     source.path === undefined
       ? 'skills'
       : requireString(source.path, label, 'path'),
@@ -142,6 +152,9 @@ function parseSource(value: unknown, index: number): SyncSource {
         label,
         'agentsPath',
       );
+  const instructionsPath = source.instructionsPath === undefined ? undefined : validateRepositoryPath(requireString(source.instructionsPath, label, 'instructionsPath'), label, 'instructionsPath');
+  const mcpPath = source.mcpPath === undefined ? undefined : validateRepositoryPath(requireString(source.mcpPath, label, 'mcpPath'), label, 'mcpPath');
+  if (path === null && !agentsPath && !instructionsPath && !mcpPath && !pluginPath) throw new SyncConfigError(`${label}: declare ao menos um catálogo`);
   const enabled =
     source.enabled === undefined
       ? true
@@ -155,6 +168,9 @@ function parseSource(value: unknown, index: number): SyncSource {
     path,
     enabled,
   };
+  if (pluginPath !== undefined) normalized.pluginPath = pluginPath;
+  if (instructionsPath !== undefined) normalized.instructionsPath = instructionsPath;
+  if (mcpPath !== undefined) normalized.mcpPath = mcpPath;
   if (agentsPath !== undefined) {
     normalized.agentsPath = agentsPath;
   } else if (isGctDefaultSource(normalized)) {
@@ -170,29 +186,16 @@ function isGctDefaultSource(source: Record<string, unknown>): boolean {
     source.path === gctSkillsSource.path;
 }
 
-function normalizeGitHubRepository(value: string, label: string): string {
+function normalizeRepository(value: string, label: string): string {
   let repositoryUrl: URL;
-  try {
-    repositoryUrl = new URL(value);
-  } catch {
-    throw new SyncConfigError(
-      `${label}, campo “repository”: informe uma URL HTTPS do GitHub`,
-    );
+  try { repositoryUrl = new URL(value); }
+  catch { throw new SyncConfigError(`${label}, campo “repository”: informe uma URL HTTPS ou SSH Git`); }
+  if (!['https:', 'ssh:'].includes(repositoryUrl.protocol) || repositoryUrl.password ||
+      (repositoryUrl.username && repositoryUrl.protocol !== 'ssh:') || repositoryUrl.search || repositoryUrl.hash ||
+      !repositoryUrl.hostname || !repositoryUrl.pathname || repositoryUrl.pathname === '/' || /[\\\s]/.test(value)) {
+    throw new SyncConfigError(`${label}, campo “repository”: informe uma URL HTTPS ou SSH Git sem credenciais`);
   }
-
-  if (
-    repositoryUrl.protocol !== 'https:' ||
-    repositoryUrl.hostname.toLowerCase() !== 'github.com' ||
-    repositoryUrl.username ||
-    repositoryUrl.password ||
-    repositoryUrl.search ||
-    repositoryUrl.hash
-  ) {
-    throw new SyncConfigError(
-      `${label}, campo “repository”: informe uma URL pública HTTPS do GitHub`,
-    );
-  }
-
+  if (repositoryUrl.hostname.toLowerCase() !== 'github.com' || repositoryUrl.protocol !== 'https:') return repositoryUrl.toString().replace(/\/$/, '');
   const segments = repositoryUrl.pathname.split('/').filter(Boolean);
   if (segments.length !== 2) {
     throw new SyncConfigError(
@@ -217,6 +220,7 @@ function validateGitRef(value: string, label: string): string {
   if (
     invalidGitRefPattern.test(value) ||
     value === '@' ||
+    value.startsWith('-') ||
     value.startsWith('/') ||
     value.endsWith('/') ||
     value.endsWith('.') ||
@@ -243,7 +247,7 @@ function validateRepositoryPath(
   const segments = value.split('/');
   if (
     segments.length === 0 ||
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
+    segments.some((segment) => !segment || segment === '.' || segment === '..' || /[\x00-\x1f]/.test(segment))
   ) {
     throw new SyncConfigError(
       `${label}, campo “${field}”: segmentos vazios, “.” e “..” não são permitidos`,

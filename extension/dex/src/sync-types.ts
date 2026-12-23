@@ -4,10 +4,14 @@ export const syncConfigVersion = 1 as const;
 
 export interface SyncSource extends Record<string, unknown> {
   id: string;
+  provider?: 'git' | 'github';
   repository: string;
   ref: string;
-  path: string;
+  path: string | null;
+  pluginPath?: string;
   agentsPath?: string;
+  instructionsPath?: string;
+  mcpPath?: string;
   enabled: boolean;
 }
 
@@ -27,10 +31,14 @@ export type SyncStatus =
 
 export interface SourceMetadata {
   sourceId: string;
+  provider?: 'git' | 'github';
   repository: string;
   requestedRef: string;
-  sourcePath?: string;
+  sourcePath?: string | null;
+  pluginPath?: string;
   agentsPath?: string;
+  instructionsPath?: string;
+  mcpPath?: string;
   resolvedCommit: string;
   syncedAt: string;
   skillCount: number;

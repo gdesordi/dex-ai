@@ -73,11 +73,11 @@ test('rejeita IDs, URLs e referências inválidas', () => {
   assertInvalidSource({ id: 'Invalid_ID' }, /campo “id”/);
   assertInvalidSource(
     { repository: 'http://github.com/example/skills' },
-    /URL pública HTTPS do GitHub/,
+    /URL HTTPS ou SSH Git/,
   );
   assertInvalidSource(
-    { repository: 'https://gitlab.com/example/skills' },
-    /URL pública HTTPS do GitHub/,
+    { repository: 'https://secret@gitlab.com/example/skills' },
+    /URL HTTPS ou SSH Git/,
   );
   assertInvalidSource({ ref: '../main' }, /campo “ref”/);
 });

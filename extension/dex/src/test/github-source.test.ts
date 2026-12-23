@@ -146,3 +146,13 @@ function jsonResponse(value: unknown): Response {
     headers: { 'content-type': 'application/json' },
   });
 }
+
+test('baixa plugin raiz e rejeita links e submódulos do GitHub', async () => {
+  const provider = (type: string, mode: string) => new GitHubSourceProvider(async input =>
+    String(input).includes('/git/trees/') ? jsonResponse({ tree: [{ path: 'plugin.json', type, mode }] }) : new Response('{}'));
+  const result = await provider('blob', '100644').download(source, undefined, undefined, '.', 'a'.repeat(40));
+  assert.deepEqual([...result.files.keys()], ['plugin.json']);
+  for (const [type, mode] of [['blob', '120000'], ['commit', '160000']]) {
+    await assert.rejects(provider(type, mode).download(source, undefined, undefined, '.', 'a'.repeat(40)), /entrada Git não suportada/);
+  }
+});

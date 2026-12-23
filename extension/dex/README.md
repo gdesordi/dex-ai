@@ -1,6 +1,6 @@
 # Dex
 
-Dex gerencia fontes públicas de skills e agentes hospedados no GitHub e compõe os
+Dex gerencia fontes públicas e privadas de skills, agentes, instruções e MCP em repositórios Git e compõe os
 catálogos no workspace ou no perfil global pelo Visual Studio Code ou pelo Kiro.
 
 ## Como usar
@@ -74,7 +74,7 @@ Exemplo de configuração:
 }
 ```
 
-Cada fonte define um identificador único, a URL pública do GitHub, uma branch,
+Cada fonte define um identificador único, a URL HTTPS ou SSH do repositório Git, uma branch,
 tag ou commit, o caminho do catálogo de skills no repositório e se participa
 das sincronizações. `agentsPath` é opcional e define o caminho dos agentes no
 mesmo repositório. Em workspaces com várias raízes, os comandos globais
@@ -98,10 +98,7 @@ configuração é preservada para uma nova tentativa manual.
 
 Durante a composição, as pastas de skills e agentes permanecem no lugar e
 somente seu conteúdo é substituído. A extensão mantém uma cópia temporária do
-conteúdo anterior para restauração em caso de falha. Como esses destinos são
-gerenciados pela Dex, itens gerenciados são substituídos na próxima composição.
-No destino global, itens externos são preservados; um nome já existente que não
-seja gerenciado pela Dex impede a instalação dessa composição.
+conteúdo anterior para restauração em caso de falha. Itens locais de nomes diferentes são preservados. A Dex registra a origem e o hash dos itens instalados; colisões com artefatos locais ou alterações em itens gerenciados bloqueiam a composição. Mova ou faça backup do item em conflito antes de tentar novamente.
 
 Se o download de uma fonte falhar durante a sincronização global, a extensão
 registra a falha e usa sua última cópia local válida, quando disponível, para
@@ -187,3 +184,203 @@ spec usando as respostas diretamente do JSON.
 
 Os comandos acompanham o idioma do editor em inglês ou português do Brasil.
 Nenhuma fonte é consultada ou sincronizada automaticamente durante a ativação.
+
+
+## Fontes privadas (Azure Repos e outros servidores Git)
+
+Instale o Git e configure previamente o acesso pelo Git Credential Manager
+ou SSH, conforme a política da organização. A Dex usa o Git local, sem solicitar
+ou armazenar tokens e sem abrir prompts interativos. Confirme o acesso com
+`git ls-remote <URL>` antes de sincronizar. Use URLs HTTPS sem credenciais ou
+URLs SSH completas (`ssh://git@host/caminho`); não use URLs com PAT.
+Repositórios HTTPS em github.com continuam usando a API pública por padrão;
+para GitHub privado, declare `"provider": "git"`.
+
+Exemplo de `.dex/sync.json` versionado no projeto:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": "team/skills"
+    },
+    {
+      "id": "tlpp",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": "stacks/tlpp/skills"
+    }
+  ]
+}
+```
+
+Adicione as fontes de Angular e .NET conforme necessário, usando
+`stacks/angular/skills` e `stacks/dotnet/skills`. O Git baixa a revisão
+em um repositório temporário sem checkout e remove esse repositório ao final.
+A configuração privada não precisa ser publicada no catálogo público Dex.
+
+## Instruções e MCP no Kiro
+
+Uma fonte pode declarar `instructionsPath` (pasta com arquivos Markdown na
+raiz) e `mcpPath` (pasta com arquivos JSON na raiz). O campo `path` continua
+sendo o catálogo de skills; use `null` quando a fonte não distribuir skills.
+Por exemplo:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": "team/skills",
+      "instructionsPath": "team/instructions",
+      "mcpPath": "team/mcp"
+    },
+    {
+      "id": "angular",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": null,
+      "instructionsPath": "stacks/angular/instructions"
+    }
+  ]
+}
+```
+
+No Kiro, instruções são copiadas para `.kiro/steering/` e servidores MCP
+são mesclados por nome em `.kiro/settings/mcp.json` (ou no equivalente global).
+Os arquivos de instruções podem usar o frontmatter de steering do Kiro. Um
+fragmento MCP, por exemplo `team/mcp/docs.json`, contém:
+
+```json
+{
+  "mcpServers": {
+    "docs": { "url": "https://example.org/mcp" }
+  }
+}
+```
+
+Servidores novos são instalados desativados, sem aprovação automática de
+ferramentas; revise e habilite no Kiro. A Dex preserva `disabled` e
+`autoApprove` definidos localmente para servidores gerenciados. Não armazene
+segredos no catálogo; use referências a variáveis de ambiente conforme o Kiro.
+Colisões de nomes e mudanças locais nos demais campos bloqueiam a composição.
+Outros servidores e campos de configuração locais são preservados.
+A remoção/desativação exclui somente itens gerenciados e não alterados.
+No VS Code, instruções e MCP ainda não são instalados; skills e agentes
+continuam utilizando os destinos anteriores.
+
+## Agent Plugins no AI Toolkit
+
+A alternativa aos caminhos manuais é importar um pacote conforme o formato
+[Agent Plugins](https://agent-plugins.org/), com `plugin.json` na raiz de
+cada pacote (versões do esquema 1.0.0 e 1.1.0). Por exemplo:
+
+```text
+ai-toolkit/
+├── team/
+│   ├── plugin.json
+│   ├── skills/
+│   │   └── code-review/
+│   │       └── SKILL.md
+│   ├── instructions/
+│   │   └── team.md
+│   ├── dev.kiro/
+│   │   └── steering/
+│   │       └── workflow.md
+│   └── mcp.json
+└── stacks/
+    ├── dotnet/
+    │   └── plugin.json
+    ├── tlpp/
+    │   └── plugin.json
+    └── angular/
+        └── plugin.json
+```
+
+Exemplo de `team/plugin.json`:
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "team",
+  "version": "1.0.0",
+  "description": "Práticas de engenharia da equipe"
+}
+```
+
+Em `.dex/sync.json`, selecione somente os pacotes pertinentes ao projeto.
+Um projeto TL++ pode usar:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team",
+      "provider": "git",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "pluginPath": "team"
+    },
+    {
+      "id": "tlpp",
+      "provider": "git",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "pluginPath": "stacks/tlpp"
+    }
+  ]
+}
+```
+
+Use `pluginPath: "."` para um pacote na raiz do repositório. No comando
+Adicionar fonte, selecione **Agent Plugin**. Não combine `pluginPath` com
+`path` (exceto `null`), `agentsPath`, `instructionsPath` ou `mcpPath`
+na mesma fonte. Fontes antigas continuam funcionando.
+
+| Componente do pacote | Distribuição pelo Dex |
+| --- | --- |
+| `skills/<nome>/SKILL.md` e recursos | Skills no destino do editor |
+| `instructions/*.md` | Convenção Dex, não parte do padrão; steering do Kiro |
+| `dev.kiro/steering/*.md` | Steering específico do Kiro |
+| `mcp.json` | Servidores MCP no Kiro |
+| `hooks.json`, runtime do plugin, agentes e outras extensões | Não importados |
+
+Exemplo de `mcp.json` do pacote (mesma versão de esquema do manifesto):
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "docs": {
+      "type": "streamable-http",
+      "url": "https://example.org/mcp"
+    }
+  }
+}
+```
+
+O Dex importa a configuração MCP sem executar comandos: stdio com executável
+disponível no PATH e argumentos/ambiente independentes do diretório do pacote;
+HTTP e SSE são convertidos para a configuração por URL do Kiro, que seleciona
+o transporte. Não há garantia de reprodução do transporte inicial do padrão.
+O Dex não oferece um runtime de plugins: caminhos de executáveis do pacote,
+`cwd`, variáveis `PLUGIN_ROOT` / `PLUGIN_DATA`, hooks, extensões de servidores
+e instruções dinâmicas de Powers não são suportados. Não são importadas
+aprovações de ferramentas. Servidores novos ficam desativados e as escolhas
+locais de servidores já gerenciados são preservadas, conforme acima.
+
+O manifesto inválido impede a atualização do pacote. Skills ou servidores
+inválidos/não suportados são individuais e ignorados com aviso no canal Dex;
+um MCP inválido é ignorado como componente. A composição reflete os componentes
+importáveis da revisão atual, inclusive remoções de itens gerenciados (sujeitas
+à proteção por hash). Colisões de nomes de artefatos não são sobrescritas.
+O suporte é de importação do formato, não de execução nativa ou de conformidade
+integral com o padrão Agent Plugins.

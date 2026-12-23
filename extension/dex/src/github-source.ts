@@ -3,6 +3,7 @@ import { SyncSource } from './sync-types';
 export interface GitHubTreeEntry {
   path: string;
   type: string;
+  mode?: string;
 }
 
 interface GitHubTreeResponse {
@@ -14,10 +15,8 @@ interface GitHubCommitResponse {
   sha?: string;
 }
 
-export interface DownloadedCatalog {
-  resolvedCommit: string;
-  files: Map<string, Uint8Array>;
-}
+import { DownloadedCatalog, SourceProvider } from './source-provider';
+export { DownloadedCatalog } from './source-provider';
 
 export type FetchLike = (
   input: string | URL | Request,
@@ -42,7 +41,7 @@ export class GitHubSourceError extends Error {
   }
 }
 
-export class GitHubSourceProvider {
+export class GitHubSourceProvider implements SourceProvider {
   constructor(private readonly fetcher: FetchLike = fetch) {}
 
   async resolveCommit(source: SyncSource, signal?: AbortSignal): Promise<string> {
@@ -88,6 +87,7 @@ export class GitHubSourceProvider {
     path = source.path,
     resolvedCommit?: string,
   ): Promise<DownloadedCatalog> {
+    if (!path) throw new Error('Caminho de catálogo obrigatório.');
     const commit = resolvedCommit ?? await this.resolveCommit(source, signal);
     const { owner, repository } = parseRepository(source.repository);
     const treeResponse = await this.fetcher(
@@ -103,9 +103,9 @@ export class GitHubSourceProvider {
       );
     }
 
-    const prefix = `${path}/`;
+    const prefix = path === '.' ? '' : `${path}/`;
     const entries = (tree.tree ?? []).filter(
-      (entry) => entry.type === 'blob' && entry.path.startsWith(prefix),
+      (entry) => (entry.type === 'blob' || entry.type === 'commit') && entry.path.startsWith(prefix),
     );
     if (entries.length === 0) {
       throw new GitHubSourceError(
@@ -122,6 +122,9 @@ export class GitHubSourceProvider {
         const entry = entries[nextIndex++];
         const relativePath = entry.path.slice(prefix.length);
         validateRemotePath(relativePath, source.id);
+        if (entry.type !== 'blob' || (entry.mode && !['100644', '100755'].includes(entry.mode))) {
+          throw new GitHubSourceError('unsafe-path', `${source.id}: entrada Git não suportada (link ou submódulo)`);
+        }
         const encodedPath = entry.path.split('/').map(encodeURIComponent).join('/');
         const response = await this.fetcher(
           `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/${commit}/${encodedPath}`,
@@ -152,7 +155,7 @@ export function validateRemotePath(path: string, sourceId: string): void {
   if (
     path.startsWith('/') ||
     path.includes('\\') ||
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
+    segments.some((segment) => !segment || segment === '.' || segment === '..' || /[:\x00-\x1f<>|?*"]/u.test(segment) || /[. ]$/.test(segment) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(segment))
   ) {
     throw new GitHubSourceError(
       'unsafe-path',
