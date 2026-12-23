@@ -398,3 +398,35 @@ importáveis da revisão atual, inclusive remoções de itens gerenciados (sujei
 à proteção por hash). Colisões de nomes de artefatos não são sobrescritas.
 O suporte é de importação do formato, não de execução nativa ou de conformidade
 integral com o padrão Agent Plugins.
+
+### Catálogo pessoal de fontes
+
+Execute **Dex: Importar catálogo pessoal de fontes** na paleta de comandos ou
+no menu da árvore de fontes. Selecione um JSON local, versão 1, por exemplo:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team-toolkit",
+      "label": "Toolkit da equipe",
+      "description": "Catálogo interno de exemplo",
+      "repository": "https://git.example.invalid/team/toolkit",
+      "ref": "main",
+      "pluginPath": "team"
+    }
+  ]
+}
+```
+
+Usa o formato de `.dex/sync.json`, com `label` e `description` opcionais.
+Não inclua credenciais: utilize o Git local e sua configuração de autenticação.
+A importação valida o manifesto inteiro, mostra um resumo e pede confirmação;
+não baixa, instala nem ativa artefatos. As entradas ficam no estado global
+local da extensão, independente do catálogo oficial. Reimportar atualiza
+entradas pelo mesmo ID, preserva as não incluídas e rejeita colisões ambíguas.
+Se uma atualização oficial passar a compartilhar uma identidade, ambas aparecem
+identificadas; não se sobrescrevem. Para instalar, escolha a entrada prefixada
+com **Pessoal** no comando Adicionar fonte e selecione workspace ou escopo global.
+Remover uma fonte instalada não remove sua entrada no catálogo pessoal.

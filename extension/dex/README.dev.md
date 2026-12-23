@@ -191,3 +191,8 @@ Para falhas com espera curta, aplica backoff e até duas retentativas dentro
 de um orçamento de espera de 10 segundos por requisição; sem prazo utilizável,
 aguarda pelo menos um minuto antes de aceitar uma nova tentativa.
 O provider Git local é o padrão e não depende da API REST pública.
+
+O catálogo pessoal importado usa a chave `dex.personalKnownSources` do estado
+global da extensão, sem habilitar sincronização de configurações. O contrato
+de importação tem allowlist estrita dos campos de fonte e metadados opcionais,
+valida o manifesto completo e preserva os dados sem acessar repositórios.

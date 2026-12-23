@@ -80,7 +80,7 @@ test('ativação, configuração guiada, sincronização manual, atualização, 
   try {
     await eventually(() => state.watchers.length === 2 && state.output.some(v => v.includes('Catálogo de fontes conhecidas atualizado')));
     await eventually(() => state.output.some(v => v.includes('Todas as fontes')));
-    assert.equal(state.commands.size, 11);
+    assert.equal(state.commands.size, 12);
     assert.ok(state.statusItems[0].text);
     const run = async (name: string, ...args: unknown[]) => fake.commands.executeCommand(name, ...args);
     const tree = state.trees[0] as InstanceType<typeof SourcesTreeProvider>;
@@ -307,4 +307,65 @@ test('serviço rejeita conflito, mantém artefato local e não sincroniza worksp
     await assert.rejects(service.syncSource(workspace as never, 'team'), /não confiável/);
     assert.deepEqual(await service.checkUpdates(workspace as never), { updates: [], failures: [] });
   } finally { manager.dispose(); }
+});
+
+test('importação pessoal pelo comando não instala, confirma substituição e persiste entre ativações', async t => {
+  const fetched: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string | URL | Request) => { fetched.push(String(url)); return remoteResponse(url); });
+  const store = new Map<string, unknown>();
+  const subscriptions: { dispose(): void }[] = [];
+  const context = {
+    subscriptions, globalStorageUri: Uri.file(path.join(root, 'global')),
+    globalState: { get: (key: string) => store.get(key), update: async (key: string, value: unknown) => { store.set(key, value); } },
+  };
+  const run = (command: string) => fake.commands.executeCommand(command);
+  const item = { ...team, id: 'personal', repository: 'https://github.com/example/personal', label: 'Pessoal' };
+  const manifest = async (entries: unknown[]) => file('personal.json', JSON.stringify({ version: 1, sources: entries }));
+  const activate = async () => {
+    extension.activate(context as never);
+    await eventually(() => state.output.some(v => v.includes('Catálogo de fontes conhecidas atualizado.')));
+  };
+  await activate();
+  try {
+    const previousFetches = fetched.length;
+    await run('dex.importSources'); // cancel file dialog
+    state.importFiles.push(await manifest([item]));
+    await run('dex.importSources'); // cancel confirmation
+    assert.equal(store.size, 0);
+    state.importFiles.push(await manifest([item]));
+    state.confirmations.push('Importar catálogo');
+    await run('dex.importSources');
+    assert.equal(store.size, 1);
+    await assert.rejects(read('.dex/sync.json'));
+    assert.equal(fetched.length, previousFetches);
+    const old = store.get('dex.personalKnownSources');
+    state.importFiles.push(await manifest([item]));
+    await run('dex.importSources'); // idempotent
+    state.importFiles.push(await manifest([{ ...item, ref: 'v2' }]));
+    await run('dex.importSources'); // do not approve overwrite
+    assert.equal(store.get('dex.personalKnownSources'), old);
+    state.importFiles.push(await manifest([{ ...item, ref: 'v2' }]));
+    state.confirmations.push('Importar catálogo');
+    await run('dex.importSources');
+    assert.notEqual(store.get('dex.personalKnownSources'), old);
+    const updated = store.get('dex.personalKnownSources');
+    state.importFiles.push(await manifest([{ ...item, token: 'secret' }]));
+    await run('dex.importSources');
+    assert.equal(store.get('dex.personalKnownSources'), updated);
+    assert.ok(state.messages.some(m => m.text.includes('Importação recusada') && !m.text.includes('secret')));
+    for (const subscription of subscriptions.splice(0)) subscription.dispose();
+    extension.deactivate();
+    state.output.length = 0;
+    await activate();
+    state.pick.push(0, 'Pessoal · Pessoal (personal)');
+    await run('dex.addSource');
+    assert.equal((await config()).sources[0].ref, 'v2');
+    state.pick.push(1, 'Pessoal · Pessoal (personal)');
+    await run('dex.addSource');
+    const globalConfig = JSON.parse(await fs.readFile(path.join(root, 'global/global-sources/.dex/sync.json'), 'utf8'));
+    assert.equal(globalConfig.sources[0].id, 'personal');
+  } finally {
+    for (const subscription of subscriptions) subscription.dispose();
+    extension.deactivate();
+  }
 });

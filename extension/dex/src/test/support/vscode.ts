@@ -56,6 +56,7 @@ export const state = {
   statusItems: [] as any[],
   trees: [] as any[],
   questionnaireFiles: [] as Uri[],
+  importFiles: [] as Uri[],
   panelMessages: [] as any[],
   panelReceiver: undefined as ((message: unknown) => void) | undefined,
   panel: undefined as any,
@@ -119,6 +120,7 @@ export const fake = {
     showWarningMessage: (text: string, ...args: unknown[]) => message('warning', text, ...args),
     showInformationMessage: (text: string, ...args: unknown[]) => message('info', text, ...args),
     showErrorMessage: (text: string, ...args: unknown[]) => message('error', text, ...args),
+    showOpenDialog: async () => state.importFiles.length ? state.importFiles.splice(0) : undefined,
     showQuickPick: async (choices: any[]) => { const choice = state.pick.shift(); return typeof choice === 'number' ? choices[choice] : choice === undefined ? undefined : choices.find(c => typeof c === 'string' ? c === choice : c.label === choice); },
     showWorkspaceFolderPick: async () => fake.workspace.workspaceFolders[0],
     showInputBox: async () => state.input.shift(),
@@ -152,7 +154,7 @@ export function resetVscode(workspace: Folder) {
   fake.env.uriScheme = 'kiro';
   fake.env.language = 'pt-br';
   state.commands.clear();
-  for (const entries of [state.pick, state.input, state.confirmations, state.messages, state.output, state.reads, state.opened, state.watchers, state.statusItems, state.trees, state.questionnaireFiles, state.panelMessages]) entries.length = 0;
+  for (const entries of [state.pick, state.input, state.confirmations, state.messages, state.output, state.reads, state.opened, state.watchers, state.statusItems, state.trees, state.questionnaireFiles, state.importFiles, state.panelMessages]) entries.length = 0;
   state.failRename = undefined;
   state.cancelNext = false;
   state.failPanel = false;

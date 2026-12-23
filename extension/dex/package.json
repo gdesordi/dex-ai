@@ -2,7 +2,7 @@
   "name": "dex",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "publisher": "sordi",
   "license": "SEE LICENSE IN license.MD",
   "repository": {
@@ -85,6 +85,11 @@
         "command": "dex.propagateKiroPermissions",
         "title": "%command.propagateKiroPermissions.title%",
         "category": "%command.category%"
+      },
+      {
+        "command": "dex.importSources",
+        "title": "%command.importSources.title%",
+        "category": "%command.category%"
       }
     ],
     "views": {
@@ -116,6 +121,11 @@
           "command": "dex.checkSkillsUpdates",
           "when": "view == dex.skillSources",
           "group": "1_configuration@3"
+        },
+        {
+          "command": "dex.importSources",
+          "when": "view == dex.skillSources",
+          "group": "1_configuration@4"
         }
       ],
       "view/item/context": [

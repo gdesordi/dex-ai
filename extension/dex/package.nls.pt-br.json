@@ -13,5 +13,6 @@
   "command.removeSource.title": "Remover fonte de skills",
   "command.answerSpecQuestionnaire.title": "Responder questionário de especificação",
   "view.skillSources.name": "Fontes de skills Dex",
-  "command.propagateKiroPermissions.title": "Propagar permissões no Kiro"
+  "command.propagateKiroPermissions.title": "Propagar permissões no Kiro",
+  "command.importSources.title": "Importar catálogo pessoal de fontes"
 }
