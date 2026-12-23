@@ -169,3 +169,17 @@ Fontes com `pluginPath` baixam o pacote de um único commit, validam o manifesto
 normalizam os componentes para o cache comum. A revisão instalada inclui o
 caminho do plugin; componentes ausentes são opcionais. A composição continua
 usando os adaptadores de destino e o manifesto de propriedade por hash.
+
+### Limites da API GitHub
+
+O provider GitHub público usa requisições anônimas, sem buscar ou registrar
+tokens, e serializa chamadas REST na instância da extensão. Usa respostas
+403/429, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After` e
+indícios de limite secundário no corpo apenas para classificação; não exibe
+o corpo HTTP. Mantém a pausa por host enquanto a instância estiver ativa,
+reutiliza árvores de commits imutáveis e compartilha resoluções iguais durante
+cada verificação de atualizações. O download raw tem concorrência limitada.
+Para falhas com espera curta, aplica backoff e até duas retentativas dentro
+de um orçamento de espera de 10 segundos por requisição; sem prazo utilizável,
+aguarda pelo menos um minuto antes de aceitar uma nova tentativa.
+O provider Git explícito permanece uma alternativa sem a API REST pública.

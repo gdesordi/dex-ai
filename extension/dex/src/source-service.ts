@@ -143,16 +143,28 @@ export class SourceService {
     return result;
   }
 
-  async checkUpdates(folder: vscode.WorkspaceFolder): Promise<{ source: SyncSource; commit: string }[]> {
+  async checkUpdates(
+    folder: vscode.WorkspaceFolder,
+    resolved = new Map<string, Promise<string>>(),
+  ): Promise<{ updates: { source: SyncSource; commit: string }[]; failures: string[] }> {
     const { config } = await this.configs.read(folder);
-    if (!vscode.workspace.isTrusted) return [];
     const updates: { source: SyncSource; commit: string }[] = [];
+    const failures: string[] = [];
+    if (!vscode.workspace.isTrusted) return { updates, failures };
     this.log(`Verificando atualizações das fontes de “${folder.name}”.`);
     for (const source of config.sources.filter((item) => item.enabled)) {
       try {
         this.log(`Fonte “${source.id}”: resolvendo ${source.repository}@${source.ref}.`);
+        const provider = this.provider(source);
+        // The same repository/ref can be configured in several catalogs and workspaces.
+        const key = JSON.stringify([provider === this.githubProvider ? 'github' : 'git', source.repository, source.ref]);
+        let revision = resolved.get(key);
+        if (!revision) {
+          revision = provider.resolveCommit(source);
+          resolved.set(key, revision);
+        }
         const [commit, metadata] = await Promise.all([
-          this.provider(source).resolveCommit(source),
+          revision,
           this.storage.readMetadata(folder, source.id),
         ]);
         const installed = await this.readInstalledRevisions(folder);
@@ -169,10 +181,11 @@ export class SourceService {
         );
       } catch (error) {
         this.logError(source, error);
+        failures.push(errorMessage(error));
       }
     }
-    this.log(`Verificação concluída: ${updates.length} fonte(s) com atualização.`);
-    return updates;
+    this.log(`Verificação concluída: ${updates.length} fonte(s) com atualização; ${failures.length} falha(s).`);
+    return { updates, failures };
   }
 
   async removeSourceSkills(

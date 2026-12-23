@@ -92,3 +92,5 @@ Essa promoção é serializada e compara versões SemVer para impedir que uma
 versão antiga substitua uma mais nova; pré-releases não alteram `latest`.
 Se a promoção falhar, a imagem versionada pode permanecer publicada sem a
 atualização de `latest`.
+
+Se a API pública do GitHub atingir o limite, aguarde o horário informado e sincronize a fonte existente, ou configure o acesso via Git local. Veja o [guia da extensão](extension/dex/README.md).

@@ -65,7 +65,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (failures.length) {
           outputChannel.show(true);
           void vscode.window.showWarningMessage(
-            `Sincronização concluída com ${failures.length} falha(s): ${failures.map((item) => item.sourceId).join(', ')}.`,
+            `Sincronização concluída com ${failures.length} falha(s): ${failures.map((item) => item.sourceId).join(', ')}. ${failures[0].message ?? 'Consulte a saída Dex.'}`,
           );
         } else {
           void vscode.window.showInformationMessage(
@@ -369,14 +369,17 @@ export function activate(context: vscode.ExtensionContext): void {
   const checkSkillsUpdates = async (startup: boolean): Promise<void> => {
     try {
       let total = 0;
-      let failures = 0;
+      const failures: string[] = [];
+      const resolved = new Map<string, Promise<string>>();
       for (const folder of [globalFolder, ...(vscode.workspace.workspaceFolders ?? [])]) {
-        let updates: Awaited<ReturnType<SourceService['checkUpdates']>>;
+        let updates: Awaited<ReturnType<SourceService['checkUpdates']>>['updates'];
         try {
-          updates = await sourceService.checkUpdates(folder);
+          const result = await sourceService.checkUpdates(folder, resolved);
+          updates = result.updates;
+          failures.push(...result.failures);
         } catch (error) {
-          failures++;
           const message = error instanceof Error ? error.message : String(error);
+          failures.push(message);
           outputChannel.appendLine(`Falha ao verificar “${folder.name}”: ${message}`);
           continue;
         }
@@ -396,9 +399,9 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         }
       }
-      if (failures) {
+      if (failures.length) {
         outputChannel.show(true);
-        void vscode.window.showWarningMessage(`Não foi possível verificar ${failures} destino(s). Consulte a saída Dex.`);
+        void vscode.window.showWarningMessage(`Verificação incompleta (${failures.length} falha(s)): ${failures[0]}. Consulte a saída Dex.`);
       } else if (!total) {
         const message = 'Todas as fontes de skills estão atualizadas.';
         if (startup) outputChannel.appendLine(message);
@@ -643,7 +646,7 @@ async function syncAddedSource(
         ? result.error.message
         : String(result.error);
     void vscode.window.showWarningMessage(
-      `A fonte “${sourceId}” foi adicionada, mas não pôde ser sincronizada: ${detail}.`,
+      `A fonte “${sourceId}” foi adicionada, mas não pôde ser sincronizada: ${detail}. Use Sincronizar fonte no Explorer para tentar novamente; não é necessário cadastrá-la de novo.`,
     );
   }
 }

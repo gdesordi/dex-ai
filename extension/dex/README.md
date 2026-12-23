@@ -195,6 +195,15 @@ ou armazenar tokens e sem abrir prompts interativos. Confirme o acesso com
 URLs SSH completas (`ssh://git@host/caminho`); não use URLs com PAT.
 Repositórios HTTPS em github.com continuam usando a API pública por padrão;
 para GitHub privado, declare `"provider": "git"`.
+A API pública não usa autenticação; o limite é compartilhado com outras
+requisições anônimas do mesmo endereço IP. Ao atingir o limite, o Dex respeita
+`Retry-After` e o horário de reset, com até duas retentativas para pausas curtas.
+Se a espera superar o orçamento de 10 segundos, informa quando tentar novamente.
+A fonte continua cadastrada: use **Sincronizar fonte** no Explorer após o
+horário informado (UTC). Se o limite persistir, configure `"provider": "git"`
+na fonte existente para usar Git local, inclusive em repositórios públicos,
+sem precisar incluir tokens na configuração.
+
 
 Exemplo de `.dex/sync.json` versionado no projeto:
 
