@@ -17,7 +17,7 @@ export class SourceService {
   private readonly githubProvider = new GitHubSourceProvider();
   private readonly gitProvider = new GitSourceProvider();
   private provider(source: SyncSource): SourceProvider {
-    return source.provider === 'git' || !source.repository.startsWith('https://github.com/') ? this.gitProvider : this.githubProvider;
+    return source.provider === 'github' ? this.githubProvider : this.gitProvider;
   }
   private readonly workspaceOperations = new Map<string, Promise<void>>();
   readonly storage: SourceStorage;

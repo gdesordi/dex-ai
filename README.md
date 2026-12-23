@@ -13,7 +13,8 @@ as fontes habilitadas e instala as skills no diretório correto:
 - Kiro: `.kiro/skills`.
 
 O arquivo `.dex/sync.json` só é criado quando você adiciona uma fonte pelo botão
-`+`.
+`+`. Por padrão, todas as fontes usam o Git local instalado e disponível no PATH do editor.
+A API pública do GitHub é uma opção explícita (`"provider": "github"`).
 
 ## Gerenciar fontes
 
@@ -93,4 +94,4 @@ versão antiga substitua uma mais nova; pré-releases não alteram `latest`.
 Se a promoção falhar, a imagem versionada pode permanecer publicada sem a
 atualização de `latest`.
 
-Se a API pública do GitHub atingir o limite, aguarde o horário informado e sincronize a fonte existente, ou configure o acesso via Git local. Veja o [guia da extensão](extension/dex/README.md).
+Se optar pela API pública do GitHub e atingir o limite, aguarde o horário informado e sincronize a fonte existente, ou volte ao Git local removendo o campo `provider`. Veja o [guia da extensão](extension/dex/README.md).

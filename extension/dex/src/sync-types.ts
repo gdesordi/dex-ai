@@ -4,6 +4,7 @@ export const syncConfigVersion = 1 as const;
 
 export interface SyncSource extends Record<string, unknown> {
   id: string;
+  /** Git local por padrão; REST público do GitHub somente por opção explícita. */
   provider?: 'git' | 'github';
   repository: string;
   ref: string;

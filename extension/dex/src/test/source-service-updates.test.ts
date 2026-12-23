@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import Module from 'node:module';
 import { GitHubSourceProvider } from '../github-source';
+import { GitSourceProvider } from '../git-source';
+import { parseSyncConfig } from '../sync-config';
 import type { SourceService } from '../source-service';
 import type { SyncSource } from '../sync-types';
 
@@ -21,7 +23,7 @@ loader._load = function (...args) { return args[0] === 'vscode' ? fake : origina
 const serviceModule = require('../source-service') as typeof import('../source-service');
 loader._load = original;
 
-const source: SyncSource = { id: 'team', repository: 'https://github.com/example/team', ref: 'main', path: 'skills', enabled: true };
+const source: SyncSource = { id: 'team', repository: 'https://github.com/example/team', provider: 'github', ref: 'main', path: 'skills', enabled: true };
 const folder = (name: string) => ({ name, uri: uri(name), index: 0 }) as never;
 function serviceFor(sources: SyncSource[], provider: GitHubSourceProvider): SourceService {
   const service = new serviceModule.SourceService(
@@ -69,4 +71,40 @@ test('verificação com rate limit não declara fontes atualizadas; nova verific
   assert.equal(recovered.updates[0].commit, 'b'.repeat(40));
   assert.deepEqual(recovered.failures, []);
   assert.equal(calls, 2);
+});
+
+test('Git local é o padrão para GitHub HTTPS, Azure Repos e SSH; REST exige opção explícita', async () => {
+  const cases = [
+    { ...source, id: 'github-default', provider: undefined },
+    { ...source, id: 'azure-default', repository: 'https://dev.azure.com/org/project/_git/team', provider: undefined },
+    { ...source, id: 'ssh-default', repository: 'ssh://git@git.example.com/team', provider: undefined },
+    { ...source, id: 'github-git', provider: 'git' },
+    { ...source, id: 'github-rest', provider: 'github' },
+  ];
+  const { sources } = parseSyncConfig(JSON.stringify({ version: 1, sources: cases }));
+  const apiCalls: string[] = [];
+  const gitCalls: string[] = [];
+  const github = new GitHubSourceProvider(async input => {
+    apiCalls.push(String(input));
+    return new Response(JSON.stringify({ sha: 'a'.repeat(40) }));
+  });
+  // The real Git provider resolves branch using ls-remote; mock only process execution.
+  const git = new GitSourceProvider(async (args) => {
+    assert.equal(args[0], 'ls-remote');
+    gitCalls.push(args[2]);
+    return Buffer.from('b'.repeat(40) + '\trefs/heads/main\n');
+  });
+  const service = serviceFor(sources, github);
+  Object.assign(service, { gitProvider: git });
+  const result = await service.checkUpdates(folder('workspace'));
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.updates.length, cases.length);
+  assert.equal(apiCalls.length, 1);
+  // Default Git and explicit Git share the same repository/ref resolution.
+  assert.deepEqual(gitCalls, [cases[0].repository, cases[1].repository, cases[2].repository]);
+  assert.equal(result.updates.find(update => update.source.id === 'github-rest')?.commit, 'a'.repeat(40));
+  assert.equal(result.updates.find(update => update.source.id === 'github-default')?.commit, 'b'.repeat(40));
+  assert.throws(() => parseSyncConfig(JSON.stringify({
+    version: 1, sources: [{ ...cases[1], provider: 'github' }],
+  })), /provider github exige URL do GitHub/);
 });

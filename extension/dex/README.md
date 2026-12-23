@@ -29,7 +29,9 @@ No destino global, os agentes ficam em `~/.copilot/agents` no VS Code e
 `~/.kiro/agents` no Kiro.
 
 É necessário ter acesso à internet durante a sincronização e a verificação de
-atualizações.
+atualizações. Instale o Git e disponibilize-o no PATH do editor: ele é o
+provider padrão de todas as fontes, inclusive repositórios públicos do GitHub.
+Quem precisar usar a API pública do GitHub pode optar por `"provider": "github"`.
 
 ## Permissões do Kiro
 
@@ -193,15 +195,18 @@ ou SSH, conforme a política da organização. A Dex usa o Git local, sem solici
 ou armazenar tokens e sem abrir prompts interativos. Confirme o acesso com
 `git ls-remote <URL>` antes de sincronizar. Use URLs HTTPS sem credenciais ou
 URLs SSH completas (`ssh://git@host/caminho`); não use URLs com PAT.
-Repositórios HTTPS em github.com continuam usando a API pública por padrão;
-para GitHub privado, declare `"provider": "git"`.
+Sem o campo `provider` (ou com `"provider": "git"`), todas as fontes usam
+Git local, inclusive GitHub via HTTPS. As fontes existentes sem o campo
+passam a usar Git local após a atualização, sem alterar o JSON.
+Para manter o acesso pela API pública a um repositório HTTPS em github.com,
+configure explicitamente `"provider": "github"` ou selecione essa opção no cadastro.
 A API pública não usa autenticação; o limite é compartilhado com outras
 requisições anônimas do mesmo endereço IP. Ao atingir o limite, o Dex respeita
 `Retry-After` e o horário de reset, com até duas retentativas para pausas curtas.
 Se a espera superar o orçamento de 10 segundos, informa quando tentar novamente.
 A fonte continua cadastrada: use **Sincronizar fonte** no Explorer após o
-horário informado (UTC). Se o limite persistir, configure `"provider": "git"`
-na fonte existente para usar Git local, inclusive em repositórios públicos,
+horário informado (UTC). Se o limite persistir, remova `provider` ou configure `"provider": "git"`
+na fonte existente para voltar ao Git local, inclusive em repositórios públicos,
 sem precisar incluir tokens na configuração.
 
 

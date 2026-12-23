@@ -19,8 +19,11 @@ const runGit: GitRunner = async (args, cwd, signal) => {
     ], { cwd, signal, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, timeout: 120_000,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } });
     return stdout;
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted();
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error('Git local não encontrado. Instale o Git e disponibilize-o no PATH do editor. Para repositórios públicos do GitHub, também é possível configurar "provider": "github".');
+    }
     // Git stderr and command errors may include credentials. Never expose them.
     throw new Error('Git falhou. Verifique instalação, autenticação, acesso e referência do repositório.');
   }

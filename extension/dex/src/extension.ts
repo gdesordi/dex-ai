@@ -293,9 +293,21 @@ export function activate(context: vscode.ExtensionContext): void {
         'Digite a URL HTTPS ou SSH do repositório Git',
       );
       if (!repository) return;
-      const providerChoice = await vscode.window.showQuickPick(['Automático', 'Git (autenticado)'], { title: 'Provedor de acesso' });
+      const providers = ['Git local (padrão)'];
+      try {
+        const url = new URL(repository);
+        if (url.protocol === 'https:' && url.hostname.toLowerCase() === 'github.com') {
+          providers.push('API pública do GitHub');
+        }
+      } catch {
+        void vscode.window.showErrorMessage('Informe uma URL HTTPS ou SSH Git válida.');
+        return;
+      }
+      const providerChoice = providers.length === 1
+        ? providers[0]
+        : await vscode.window.showQuickPick(providers, { title: 'Provedor de acesso' });
       if (!providerChoice) return;
-      const provider = providerChoice === 'Git (autenticado)' ? 'git' : undefined;
+      const provider = providerChoice === 'API pública do GitHub' ? 'github' : undefined;
       const ref = await promptInputValue(
         'Adicionar fonte — Referência',
         'Digite uma branch, tag ou commit',

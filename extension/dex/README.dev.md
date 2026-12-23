@@ -6,6 +6,7 @@ extensão. A documentação voltada ao usuário está no `README.md`.
 ## Pré-requisitos
 
 - Visual Studio Code 1.95 ou superior
+- Git instalado e disponível no PATH do editor para o provider padrão.
 - Node.js 24 e npm; a versão está indicada no `.nvmrc` da raiz do repositório.
 
 ## Preparação
@@ -160,7 +161,7 @@ um comando, mantenha a mesma chave nos dois catálogos `package.nls.json` e
 
 ## Provedores Git
 
-O contrato `SourceProvider` isola resolução de revisão e download. O provider GitHub público permanece padrão; `GitSourceProvider` usa Git local para outros servidores ou quando `provider: git` é configurado. A composição usa um manifesto local por workspace/editor com hashes de conteúdo e detecta colisões antes de escrever.
+O contrato `SourceProvider` isola resolução de revisão e download. O `GitSourceProvider` é o padrão de todas as fontes, inclusive GitHub HTTPS. O provider REST público do GitHub exige `provider: github` explícito. A composição usa um manifesto local por workspace/editor com hashes de conteúdo e detecta colisões antes de escrever.
 
 `artifactDestination` define destinos por tipo de artefato e editor. `managed-artifacts.ts` planeja mudanças e rollback antes de escrever; `mcp-composition.ts` valida fragmentos e normaliza os campos gerenciados por servidor, mantendo opções de autorização exclusivamente locais.
 
@@ -182,4 +183,4 @@ cada verificação de atualizações. O download raw tem concorrência limitada.
 Para falhas com espera curta, aplica backoff e até duas retentativas dentro
 de um orçamento de espera de 10 segundos por requisição; sem prazo utilizável,
 aguarda pelo menos um minuto antes de aceitar uma nova tentativa.
-O provider Git explícito permanece uma alternativa sem a API REST pública.
+O provider Git local é o padrão e não depende da API REST pública.
