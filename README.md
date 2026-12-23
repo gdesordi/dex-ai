@@ -1,7 +1,7 @@
 # Dex AI
 
 Dex AI é uma extensão compatível com Visual Studio Code e Kiro que sincroniza
-skills de múltiplos repositórios Git públicos ou privados para o workspace ou a pasta
+skills e outros artefatos de múltiplos repositórios Git públicos ou privados para o workspace ou a pasta
 global do usuário.
 
 ## Como usar

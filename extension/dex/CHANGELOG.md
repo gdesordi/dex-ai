@@ -6,6 +6,7 @@
 
 - Fontes Git privadas e Azure Repos, com provider Git genérico e autenticação local.
 - Proteção de artefatos locais por manifesto e hashes de conteúdo.
+- Distribuição de instruções e MCP para Kiro, com composição por servidor e preservação de configurações locais.
 
 Todas as mudanças relevantes da extensão Dex serão documentadas neste arquivo.
 

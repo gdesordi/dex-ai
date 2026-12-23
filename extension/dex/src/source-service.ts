@@ -7,8 +7,9 @@ import { SourceProvider } from './source-provider';
 import { SourceStorage } from './source-storage';
 import { SyncSource, SourceSyncResult } from './sync-types';
 import { WorkspaceConfigManager } from './workspace-config';
-import { globalRootDirectory, resolveSkillsDestination } from './environment';
-import { applyManaged, DesiredEntry, fingerprint, ManagedState, readEntry, readState } from './managed-artifacts';
+import { artifactDestination, resolveSkillsDestination, ArtifactKind } from './environment';
+import { applyManaged, DesiredEntry, fingerprint, ManagedState, readEntry, readState, readManagedEntry } from './managed-artifacts';
+import { validateCatalogMcp, serverBytes } from './mcp-composition';
 import { isSourceRevisionCurrent, sourceRevisionKey } from './source-revision';
 
 export class SourceService {
@@ -153,7 +154,7 @@ export class SourceService {
           this.provider(source).resolveCommit(source),
           this.storage.readMetadata(folder, source.id),
         ]);
-        const installed = await this.readGlobalRevisions(folder);
+        const installed = await this.readInstalledRevisions(folder);
         const isCurrent = isSourceRevisionCurrent(source, metadata, commit) &&
           installed[source.id] === sourceRevisionKey(source, commit);
         if (!isCurrent) {
@@ -191,7 +192,7 @@ export class SourceService {
     const desired = new Map<string, DesiredEntry>();
     for (const [path, entry] of Object.entries(previous)) {
       if (sourceIds.includes(entry.owner)) continue;
-      const files = await readEntry(vscode.Uri.joinPath(this.destinationBase(folder), ...path.split('/')));
+      const files = await readManagedEntry(this.destinationBase(folder), path);
       if (files) desired.set(path, { owner: entry.owner, files });
     }
     return applyManaged(this.destinationBase(folder), this.stateUri(folder), previous, desired);
@@ -217,6 +218,10 @@ export class SourceService {
         this.workspaceOperations.delete(key);
       }
     }
+  }
+
+  private revisionFileName(): string {
+    return `installed-revisions-${resolveSkillsDestination(vscode.env.appName, vscode.env.uriScheme).rootDirectory}.json`;
   }
 
   private stateUri(folder: vscode.WorkspaceFolder): vscode.Uri {
@@ -245,17 +250,32 @@ export class SourceService {
     const desired = new Map<string, DesiredEntry>();
     const names = new Set<string>();
     for (const source of sources) {
-      for (const kind of ['skills', 'agents'] as const) {
-        if (kind === 'agents' && !source.agentsPath) continue;
+      for (const kind of ['skills', 'agents', 'instructions', 'mcp'] as const) {
+        const configured = { skills: source.path, agents: source.agentsPath, instructions: source.instructionsPath, mcp: source.mcpPath }[kind];
+        if (!configured) continue;
+        const destination = artifactDestination(target, kind, this.configs.isGlobal(folder));
+        if (!destination) { if (!migration) this.log(`Artefato ${kind} não suportado neste editor.`); continue; }
         const active = await this.getActiveCatalogUri(folder, source.id, kind);
         if (!(await exists(active))) {
           if (migration) continue;
           throw new Error(`A fonte “${source.id}” não possui catálogo válido de ${kind}.`);
         }
-        const root = this.configs.isGlobal(folder) ? globalRootDirectory(target, kind) : target.rootDirectory;
         for (const [name, type] of await vscode.workspace.fs.readDirectory(active)) {
-          if (kind === 'skills' ? type !== vscode.FileType.Directory : !isCompatibleAgentFile(name, type, target.agentFileExtension)) continue;
-          const path = `${root}/${kind}/${name}`;
+          if (kind === 'mcp') {
+            if (type !== vscode.FileType.File || !name.endsWith('.json')) continue;
+            const servers = validateCatalogMcp(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(active, name)));
+            for (const [server, config] of Object.entries(servers)) {
+              const path = `${destination}#${server}`;
+              if (names.has(path.toLowerCase())) throw new Error(`Servidor MCP duplicado: ${server}`);
+              names.add(path.toLowerCase());
+              desired.set(path, { owner: source.id, files: new Map([['', serverBytes(config)]]) });
+            }
+            continue;
+          }
+          if (kind === 'skills' ? type !== vscode.FileType.Directory :
+              kind === 'agents' ? !isCompatibleAgentFile(name, type, target.agentFileExtension) :
+              type !== vscode.FileType.File || !name.toLowerCase().endsWith('.md')) continue;
+          const path = `${destination}/${name}`;
           if (names.has(path.toLowerCase())) throw new Error(`Artefato duplicado: ${path}`);
           names.add(path.toLowerCase());
           const files = await readEntry(vscode.Uri.joinPath(active, name));
@@ -282,11 +302,11 @@ export class SourceService {
     }
     const root = this.storage.getWorkspaceRoot(folder);
     await vscode.workspace.fs.createDirectory(root);
-    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, 'installed-revisions.json'), new TextEncoder().encode(JSON.stringify(revisions)));
+    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, this.revisionFileName()), new TextEncoder().encode(JSON.stringify(revisions)));
   }
 
-  private async readGlobalRevisions(folder: vscode.WorkspaceFolder): Promise<Record<string, string>> {
-    const uri = vscode.Uri.joinPath(this.storage.getWorkspaceRoot(folder), 'installed-revisions.json');
+  private async readInstalledRevisions(folder: vscode.WorkspaceFolder): Promise<Record<string, string>> {
+    const uri = vscode.Uri.joinPath(this.storage.getWorkspaceRoot(folder), this.revisionFileName());
     if (!(await exists(uri))) return {};
     return JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) as Record<string, string>;
   }
@@ -294,11 +314,11 @@ export class SourceService {
   private async getActiveCatalogUri(
     folder: vscode.WorkspaceFolder,
     sourceId: string,
-    kind: 'skills' | 'agents',
+    kind: ArtifactKind,
   ): Promise<vscode.Uri> {
     const nested = kind === 'skills'
       ? this.storage.getActiveSkillsUri(folder, sourceId)
-      : this.storage.getActiveAgentsUri(folder, sourceId);
+      : vscode.Uri.joinPath(this.storage.getActiveUri(folder, sourceId), kind);
     if (await exists(nested)) return nested;
     return kind === 'skills' ? this.storage.getActiveUri(folder, sourceId) : nested;
   }
@@ -311,35 +331,23 @@ export class SourceService {
     this.log(
       `Fonte “${source.id}”: consultando ${source.repository}, referência “${source.ref}”, pasta “${source.path}”.`,
     );
-    const catalog = await this.provider(source).download(source, signal);
-    this.log(
-      `Fonte “${source.id}”: commit ${catalog.resolvedCommit.slice(0, 12)} resolvido; ${catalog.files.size} arquivo(s) baixado(s).`,
-    );
-    const validated = validateCatalog(source.id, catalog.files);
-    for (const warning of validated.warnings) {
-      this.log(`Fonte “${source.id}”: aviso: ${warning}`);
+    const provider = this.provider(source);
+    const catalog = source.path ? await provider.download(source, signal) :
+      { resolvedCommit: await provider.resolveCommit(source, signal), files: new Map<string, Uint8Array>() };
+    const validated = source.path ? validateCatalog(source.id, catalog.files) : { skills: [], warnings: [] };
+    for (const warning of validated.warnings) this.log(`Fonte “${source.id}”: aviso: ${warning}`);
+    const skillFiles = new Set(validated.skills.flatMap(skill => skill.files));
+    const installableCatalog = { ...catalog, files: new Map([...catalog.files].filter(([path]) => skillFiles.has(path))) };
+    const download = (path: string | undefined) => path ? provider.download(source, signal, undefined, path, catalog.resolvedCommit) : undefined;
+    const agentsCatalog = await download(source.agentsPath);
+    const instructions = await download(source.instructionsPath);
+    const mcp = await download(source.mcpPath);
+    if (instructions && ![...instructions.files.keys()].some(name => !name.includes('/') && name.endsWith('.md'))) throw new Error('Catálogo de instruções sem arquivos Markdown na raiz.');
+    if (mcp) {
+      const files = [...mcp.files].filter(([name]) => !name.includes('/') && name.endsWith('.json'));
+      if (!files.length) throw new Error('Catálogo MCP sem arquivos JSON na raiz.');
+      for (const [, bytes] of files) validateCatalogMcp(bytes);
     }
-    this.log(
-      `Fonte “${source.id}”: catálogo válido com ${validated.skills.length} skill(s).`,
-    );
-    const skillFiles = new Set(
-      validated.skills.flatMap((skill) => skill.files),
-    );
-    const installableCatalog = {
-      ...catalog,
-      files: new Map(
-        [...catalog.files].filter(([path]) => skillFiles.has(path)),
-      ),
-    };
-    const agentsCatalog = source.agentsPath
-      ? await this.provider(source).download(
-          source,
-          signal,
-          undefined,
-          source.agentsPath,
-          catalog.resolvedCommit,
-        )
-      : undefined;
     const metadata = await this.storage.install(
       folder,
       source,
@@ -347,6 +355,7 @@ export class SourceService {
       agentsCatalog,
       validated.skills.length,
       agentsCatalog?.files.size ?? 0,
+      { instructions, mcp },
     );
     this.log(`Fonte “${source.id}”: cache local atualizado.`);
     return { sourceId: source.id, status: 'synced', metadata };

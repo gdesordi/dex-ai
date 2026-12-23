@@ -1,11 +1,11 @@
 import { SourceMetadata, SyncSource } from './sync-types';
 
 export function sourceRevisionKey(source: SyncSource, commit: string): string {
-  return JSON.stringify([source.repository, source.ref, source.path, source.agentsPath ?? null, commit, source.provider ?? null]);
+  return JSON.stringify([source.repository, source.ref, source.path, source.agentsPath ?? null, commit, source.provider ?? null, source.instructionsPath ?? null, source.mcpPath ?? null]);
 }
 
 export function ignoredRevisionKey(workspaceUri: string, source: SyncSource, commit: string): string {
-  return `ignoredSourceRevision:${JSON.stringify([workspaceUri, source.id, source.repository, source.ref, source.path, source.agentsPath ?? null, commit, source.provider ?? null])}`;
+  return `ignoredSourceRevision:${JSON.stringify([workspaceUri, source.id, source.repository, source.ref, source.path, source.agentsPath ?? null, commit, source.provider ?? null, source.instructionsPath ?? null, source.mcpPath ?? null])}`;
 }
 
 export function isSourceRevisionCurrent(
@@ -19,5 +19,7 @@ export function isSourceRevisionCurrent(
     metadata.requestedRef === source.ref &&
     metadata.sourcePath === source.path &&
     metadata.agentsPath === source.agentsPath &&
+    metadata.instructionsPath === source.instructionsPath &&
+    metadata.mcpPath === source.mcpPath &&
     metadata.resolvedCommit === remoteCommit;
 }

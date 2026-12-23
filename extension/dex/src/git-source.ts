@@ -16,7 +16,7 @@ const runGit: GitRunner = async (args, cwd, signal) => {
       '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always',
       '-c', 'protocol.ssh.allow=always', '-c', 'core.hooksPath=/dev/null',
       ...args,
-    ], { cwd, signal, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024,
+    ], { cwd, signal, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, timeout: 120_000,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } });
     return stdout;
   } catch {
@@ -37,7 +37,13 @@ export class GitSourceProvider implements SourceProvider {
 
   private async fetchCommit(source: SyncSource, cwd: string, signal?: AbortSignal, commit?: string): Promise<string> {
     await this.git(['init', '--bare', '--quiet'], cwd, signal);
-    await this.git(['fetch', '--no-tags', '--depth=1', '--', source.repository, commit ?? source.ref], cwd, signal);
+    const fetch = (ref: string) => this.git(['fetch', '--no-tags', '--depth=1', '--no-recurse-submodules', '--', source.repository, ref], cwd, signal);
+    try { await fetch(commit ?? source.ref); }
+    catch (error) {
+      signal?.throwIfAborted();
+      if (!commit || commit === source.ref) throw error;
+      await fetch(source.ref); // Some servers refuse direct SHA fetch; verify below.
+    }
     const resolved = (await this.git(['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], cwd, signal)).toString().trim();
     if (!sha.test(resolved) || (commit && resolved !== commit)) throw new Error('Git retornou revisão inválida.');
     return resolved;
@@ -58,8 +64,10 @@ export class GitSourceProvider implements SourceProvider {
   }
 
   async download(source: SyncSource, signal?: AbortSignal, onProgress?: (completed: number, total: number, path: string) => void, path = source.path, resolvedCommit?: string): Promise<DownloadedCatalog> {
+    if (!path) throw new Error('Caminho de catálogo obrigatório.');
+    const expected = resolvedCommit ?? await this.resolveCommit(source, signal);
     return this.withRepository(async cwd => {
-      const commit = await this.fetchCommit(source, cwd, signal, resolvedCommit);
+      const commit = await this.fetchCommit(source, cwd, signal, expected);
       const entries = (await this.git(['ls-tree', '-r', '-z', commit, '--', path], cwd, signal)).toString().split('\0').filter(Boolean);
       const files = new Map<string, Uint8Array>();
       for (const entry of entries) {

@@ -31,9 +31,9 @@ export class SourcesTreeProvider
     const item = new vscode.TreeItem(node.source.id, vscode.TreeItemCollapsibleState.None);
     const state = node.source.enabled ? 'ativa' : 'inativa';
     item.description = node.source.enabled
-      ? `${state} · ${node.source.ref} · ${node.source.path}`
+      ? `${state} · ${node.source.ref} · ${[node.source.path, node.source.agentsPath, node.source.instructionsPath, node.source.mcpPath].filter(Boolean).join(', ')}`
       : state;
-    item.tooltip = `Fonte ${state}\n${node.source.repository}\nref: ${node.source.ref}\npath: ${node.source.path}`;
+    item.tooltip = `Fonte ${state}\n${node.source.repository}\nref: ${node.source.ref}\npath: ${[node.source.path, node.source.agentsPath, node.source.instructionsPath, node.source.mcpPath].filter(Boolean).join(', ')}`;
     item.contextValue = node.source.enabled
       ? 'dexSourceEnabled'
       : 'dexSourceDisabled';

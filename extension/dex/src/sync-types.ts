@@ -7,8 +7,10 @@ export interface SyncSource extends Record<string, unknown> {
   provider?: 'git' | 'github';
   repository: string;
   ref: string;
-  path: string;
+  path: string | null;
   agentsPath?: string;
+  instructionsPath?: string;
+  mcpPath?: string;
   enabled: boolean;
 }
 
@@ -31,8 +33,10 @@ export interface SourceMetadata {
   provider?: 'git' | 'github';
   repository: string;
   requestedRef: string;
-  sourcePath?: string;
+  sourcePath?: string | null;
   agentsPath?: string;
+  instructionsPath?: string;
+  mcpPath?: string;
   resolvedCommit: string;
   syncedAt: string;
   skillCount: number;

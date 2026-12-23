@@ -301,17 +301,23 @@ export function activate(context: vscode.ExtensionContext): void {
         'Digite uma branch, tag ou commit',
       );
       if (!ref) return;
-      const sourcePath = await promptInputValue(
-        'Adicionar fonte — Pasta',
-        'Digite o caminho relativo do catálogo no repositório',
-      );
-      if (!sourcePath) return;
+      const sourcePathInput = await vscode.window.showInputBox({
+        title: 'Adicionar fonte — Pasta de skills',
+        placeHolder: 'Caminho relativo ou vazio para fonte sem skills',
+        value: 'skills',
+      });
+      if (sourcePathInput === undefined) return;
+      const sourcePath = sourcePathInput.trim() || null;
       const agentsPathInput = await vscode.window.showInputBox({
         title: 'Adicionar fonte — Pasta de agentes (opcional)',
         placeHolder: 'Digite o caminho relativo dos agentes ou deixe em branco',
       });
       if (agentsPathInput === undefined) return;
       const agentsPath = agentsPathInput.trim() || undefined;
+      const instructions = await vscode.window.showInputBox({ title: 'Adicionar fonte — Pasta de instruções (opcional)' });
+      if (instructions === undefined) return;
+      const mcp = await vscode.window.showInputBox({ title: 'Adicionar fonte — Pasta de MCP (opcional)' });
+      if (mcp === undefined) return;
       const enabledChoice = await vscode.window.showQuickPick(
         [
           { label: 'Ativada', description: 'Participa das sincronizações' },
@@ -332,6 +338,8 @@ export function activate(context: vscode.ExtensionContext): void {
           ref,
           path: sourcePath,
           agentsPath,
+          instructionsPath: instructions.trim() || undefined,
+          mcpPath: mcp.trim() || undefined,
           enabled: enabledChoice.label === 'Ativada',
         } as SyncSource);
         sourcesTree.refresh();
@@ -515,7 +523,7 @@ async function handleConfigChange(
     const previous = states.get(key);
     states.set(key, current);
     if (!previous) return;
-    const disabledIds = newlyDisabledSourceIds(previous, current);
+    const disabledIds = [...newlyDisabledSourceIds(previous, current), ...previous.filter(source => !current.some(item => item.id === source.id)).map(source => source.id)];
     if (disabledIds.length === 0) return;
     const removed = await sourceService.removeSourceSkills(folder, disabledIds);
     void vscode.window.showInformationMessage(

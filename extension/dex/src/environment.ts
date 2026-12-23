@@ -32,3 +32,12 @@ export function resolveSkillsDestination(
 export function globalRootDirectory(target: SkillsDestination, kind: 'skills' | 'agents'): string {
   return kind === 'agents' && target.rootDirectory === '.agents' ? '.copilot' : target.rootDirectory;
 }
+
+
+export type ArtifactKind = 'skills' | 'agents' | 'instructions' | 'mcp';
+
+export function artifactDestination(target: SkillsDestination, kind: ArtifactKind, global: boolean): string | undefined {
+  if (kind === 'skills' || kind === 'agents') return `${global ? globalRootDirectory(target, kind) : target.rootDirectory}/${kind}`;
+  if (target.rootDirectory !== '.kiro') return undefined;
+  return kind === 'instructions' ? '.kiro/steering' : '.kiro/settings/mcp.json';
+}

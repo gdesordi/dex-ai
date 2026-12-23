@@ -160,3 +160,5 @@ um comando, mantenha a mesma chave nos dois catálogos `package.nls.json` e
 ## Provedores Git
 
 O contrato `SourceProvider` isola resolução de revisão e download. O provider GitHub público permanece padrão; `GitSourceProvider` usa Git local para outros servidores ou quando `provider: git` é configurado. A composição usa um manifesto local por workspace/editor com hashes de conteúdo e detecta colisões antes de escrever.
+
+`artifactDestination` define destinos por tipo de artefato e editor. `managed-artifacts.ts` planeja mudanças e rollback antes de escrever; `mcp-composition.ts` valida fragmentos e normaliza os campos gerenciados por servidor, mantendo opções de autorização exclusivamente locais.

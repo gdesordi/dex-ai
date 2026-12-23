@@ -86,6 +86,7 @@ export class GitHubSourceProvider implements SourceProvider {
     path = source.path,
     resolvedCommit?: string,
   ): Promise<DownloadedCatalog> {
+    if (!path) throw new Error('Caminho de catálogo obrigatório.');
     const commit = resolvedCommit ?? await this.resolveCommit(source, signal);
     const { owner, repository } = parseRepository(source.repository);
     const treeResponse = await this.fetcher(

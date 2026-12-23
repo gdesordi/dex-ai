@@ -1,6 +1,6 @@
 # Dex
 
-Dex gerencia fontes públicas e privadas de skills e agentes em repositórios Git e compõe os
+Dex gerencia fontes públicas e privadas de skills, agentes, instruções e MCP em repositórios Git e compõe os
 catálogos no workspace ou no perfil global pelo Visual Studio Code ou pelo Kiro.
 
 ## Como usar
@@ -222,3 +222,56 @@ Adicione as fontes de Angular e .NET conforme necessário, usando
 `stacks/angular/skills` e `stacks/dotnet/skills`. O Git baixa a revisão
 em um repositório temporário sem checkout e remove esse repositório ao final.
 A configuração privada não precisa ser publicada no catálogo público Dex.
+
+## Instruções e MCP no Kiro
+
+Uma fonte pode declarar `instructionsPath` (pasta com arquivos Markdown na
+raiz) e `mcpPath` (pasta com arquivos JSON na raiz). O campo `path` continua
+sendo o catálogo de skills; use `null` quando a fonte não distribuir skills.
+Por exemplo:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": "team/skills",
+      "instructionsPath": "team/instructions",
+      "mcpPath": "team/mcp"
+    },
+    {
+      "id": "angular",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": null,
+      "instructionsPath": "stacks/angular/instructions"
+    }
+  ]
+}
+```
+
+No Kiro, instruções são copiadas para `.kiro/steering/` e servidores MCP
+são mesclados por nome em `.kiro/settings/mcp.json` (ou no equivalente global).
+Os arquivos de instruções podem usar o frontmatter de steering do Kiro. Um
+fragmento MCP, por exemplo `team/mcp/docs.json`, contém:
+
+```json
+{
+  "mcpServers": {
+    "docs": { "url": "https://example.org/mcp" }
+  }
+}
+```
+
+Servidores novos são instalados desativados, sem aprovação automática de
+ferramentas; revise e habilite no Kiro. A Dex preserva `disabled` e
+`autoApprove` definidos localmente para servidores gerenciados. Não armazene
+segredos no catálogo; use referências a variáveis de ambiente conforme o Kiro.
+Colisões de nomes e mudanças locais nos demais campos bloqueiam a composição.
+Outros servidores e campos de configuração locais são preservados.
+A remoção/desativação exclui somente itens gerenciados e não alterados.
+No VS Code, instruções e MCP ainda não são instalados; skills e agentes
+continuam utilizando os destinos anteriores.

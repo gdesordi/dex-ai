@@ -133,7 +133,7 @@ function parseSource(value: unknown, index: number): SyncSource {
   }
   if (source.provider === 'github' && !repository.startsWith('https://github.com/')) throw new SyncConfigError('provider github exige URL do GitHub');
   const ref = validateGitRef(requireString(source.ref, label, 'ref'), label);
-  const path = validateRepositoryPath(
+  const path = source.path === null ? null : validateRepositoryPath(
     source.path === undefined
       ? 'skills'
       : requireString(source.path, label, 'path'),
@@ -146,6 +146,9 @@ function parseSource(value: unknown, index: number): SyncSource {
         label,
         'agentsPath',
       );
+  const instructionsPath = source.instructionsPath === undefined ? undefined : validateRepositoryPath(requireString(source.instructionsPath, label, 'instructionsPath'), label, 'instructionsPath');
+  const mcpPath = source.mcpPath === undefined ? undefined : validateRepositoryPath(requireString(source.mcpPath, label, 'mcpPath'), label, 'mcpPath');
+  if (path === null && !agentsPath && !instructionsPath && !mcpPath) throw new SyncConfigError(`${label}: declare ao menos um catálogo`);
   const enabled =
     source.enabled === undefined
       ? true
@@ -159,6 +162,8 @@ function parseSource(value: unknown, index: number): SyncSource {
     path,
     enabled,
   };
+  if (instructionsPath !== undefined) normalized.instructionsPath = instructionsPath;
+  if (mcpPath !== undefined) normalized.mcpPath = mcpPath;
   if (agentsPath !== undefined) {
     normalized.agentsPath = agentsPath;
   } else if (isGctDefaultSource(normalized)) {
