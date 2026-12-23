@@ -176,7 +176,7 @@
     "@vscode/vsce": "^4.1.1",
     "c8": "^12.0.0",
     "js-yaml": "^4.3.3",
-    "markdown-it": "^14.4.0",
+    "markdown-it": "^15.1.1",
     "ovsx": "^1.5.0",
     "typescript": "^5.7.2"
   }
