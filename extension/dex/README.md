@@ -294,7 +294,20 @@ continuam utilizando os destinos anteriores.
 
 A alternativa aos caminhos manuais é importar um pacote conforme o formato
 [Agent Plugins](https://agent-plugins.org/), com `plugin.json` na raiz de
-cada pacote (versões do esquema 1.0.0 e 1.1.0). Por exemplo:
+cada pacote (versões do esquema 1.0.0 e 1.1.0).
+
+**Obrigatório:** cada `plugin.json` deve declarar `$schema` e `name`.
+O Dex aceita exatamente estes valores para `$schema`:
+
+- `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`
+- `https://agent-plugins.org/schemas/1.1.0/plugin.schema.json`
+
+O campo opcional `version` é a versão do **seu plugin**, não a versão do
+schema. Um manifesto com apenas `name`, `version` e `description` não é
+suficiente: sem `$schema`, o Dex rejeita a sincronização. Corrija o arquivo
+no repositório de origem e sincronize a fonte novamente, sem recadastrá-la.
+
+Por exemplo:
 
 ```text
 ai-toolkit/

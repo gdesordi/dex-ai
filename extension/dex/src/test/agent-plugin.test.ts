@@ -69,6 +69,48 @@ test('manifesto obrigatório e versões reconhecidas; componentes podem estar au
   }
 });
 
+test('diagnostica manifesto sem $schema e aceita a correção sem confundir version', () => {
+  const plugin = { name: 'example-team', version: '1.0.0', description: 'Example' };
+  const sync = (value: unknown) => discoverAgentPlugin('team', catalog({
+    'plugin.json': JSON.stringify(value), 'skills/review/SKILL.md': skill,
+  }));
+  assert.throws(() => sync(plugin), /plugin.json inválido: campo "\$schema" obrigatório.*1\.0\.0.*1\.1\.0/);
+  for (const version of ['1.0.0', '1.1.0']) {
+    assert.equal(sync({ ...plugin, $schema: schema('plugin', version) }).skillCount, 1);
+  }
+});
+
+test('diagnósticos de plugin inválido indicam o campo sem refletir conteúdo de entrada', () => {
+  const valid = { $schema: schema('plugin'), name: 'team' };
+  const cases: [unknown, RegExp][] = [
+    [null, /objeto JSON válido/],
+    [[], /objeto JSON válido/],
+    [{ ...valid, $schema: 'https://example.org/private-secret' }, /"\$schema" não suportado/],
+    [{ ...valid, $schema: null }, /"\$schema" não suportado/],
+    [{ $schema: schema('plugin') }, /"name" obrigatório/],
+    [{ ...valid, name: 'x'.repeat(65) }, /"name" obrigatório/],
+    [{ ...valid, name: '../private-secret' }, /"name" obrigatório/],
+    [{ ...valid, 'private-secret': true }, /propriedades não previstas/],
+    [{ ...valid, version: 1 }, /"version" deve ser texto/],
+    [{ ...valid, description: ['private-secret'] }, /"description" deve ser texto/],
+    [{ ...valid, keywords: [1] }, /"keywords" deve ser uma lista/],
+    [{ ...valid, author: null }, /"author" deve ser um objeto/],
+    [{ ...valid, author: { private: 'private-secret' } }, /"author" deve ser um objeto/],
+    [{ ...valid, author: { email: 1 } }, /"author" deve ser um objeto/],
+    [{ ...valid, extensions: { 'not-a-domain': {} } }, /"extensions" deve ser um objeto/],
+    [{ ...valid, extensions: { 'com.example': 1 } }, /"extensions" deve ser um objeto/],
+    [{ ...valid, extensions: null }, /"extensions" deve ser um objeto/],
+  ];
+  for (const [value, expected] of cases) {
+    assert.throws(() => discoverAgentPlugin('team', catalog({ 'plugin.json': JSON.stringify(value) })),
+      (error: Error) => expected.test(error.message) && !error.message.includes('private-secret'));
+  }
+  assert.throws(() => discoverAgentPlugin('team', catalog({ 'plugin.json': '{"private-secret":' })), /objeto JSON válido/);
+  assert.equal(discoverAgentPlugin('team', catalog({ 'plugin.json': JSON.stringify({
+    ...valid, author: { name: 'Example' }, extensions: { 'com.example': {} }, keywords: ['example'],
+  }) })).skillCount, 0);
+});
+
 test('componentes inválidos ou runtime não suportado não impedem outros componentes', () => {
   const result = discoverAgentPlugin('team', catalog({
     'plugin.json': manifest(), 'skills/review/SKILL.md': skill, 'skills/bad/SKILL.md': 'invalid',
