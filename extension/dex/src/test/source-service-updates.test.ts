@@ -13,6 +13,7 @@ class FileError extends Error {
 const uri = (path: string) => ({ toString: () => path });
 const fake = {
   FileSystemError: FileError,
+  EventEmitter: class { event() { return { dispose() {} }; } fire() {} dispose() {} },
   Uri: { joinPath: (base: ReturnType<typeof uri>, ...parts: string[]) => uri([base.toString(), ...parts].join('/')) },
   env: { appName: 'Visual Studio Code', uriScheme: 'vscode' },
   workspace: { isTrusted: true, fs: { stat: async () => { throw new FileError(); }, readFile: async () => { throw new FileError(); } } },

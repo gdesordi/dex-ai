@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { SyncSource } from './sync-types';
+import { SyncSource, SyncStatus } from './sync-types';
+import { SourceService } from './source-service';
 import { WorkspaceConfigManager } from './workspace-config';
 
 export type SourcesTreeNode =
@@ -8,6 +9,7 @@ export type SourcesTreeNode =
       kind: 'source';
       folder: vscode.WorkspaceFolder;
       source: SyncSource;
+      status?: SyncStatus;
     };
 
 export class SourcesTreeProvider
@@ -16,12 +18,12 @@ export class SourcesTreeProvider
   private readonly emitter =
     new vscode.EventEmitter<SourcesTreeNode | undefined>();
   readonly onDidChangeTreeData = this.emitter.event;
-  private readonly subscription: vscode.Disposable;
+  private readonly subscriptions: vscode.Disposable[];
 
-  constructor(private readonly configs: WorkspaceConfigManager) {
-    this.subscription = configs.onDidChange(() => this.refresh());
+  constructor(private readonly configs: WorkspaceConfigManager, private readonly service: SourceService) {
+    this.subscriptions = [configs.onDidChange(() => this.refresh()), service.onDidChangeStatus(() => this.refresh())];
   }
-  dispose(): void { this.subscription.dispose(); this.emitter.dispose(); }
+  dispose(): void { this.subscriptions.forEach(sub => sub.dispose()); this.emitter.dispose(); }
   refresh(): void { this.emitter.fire(undefined); }
 
   getTreeItem(node: SourcesTreeNode): vscode.TreeItem {
@@ -29,20 +31,26 @@ export class SourcesTreeProvider
       return new vscode.TreeItem(node.folder.name, vscode.TreeItemCollapsibleState.Expanded);
     }
     const item = new vscode.TreeItem(node.source.id, vscode.TreeItemCollapsibleState.None);
-    const state = node.source.enabled ? 'ativa' : 'inativa';
-    item.description = node.source.enabled
-      ? `${state} · ${node.source.ref} · ${[node.source.pluginPath, node.source.path, node.source.agentsPath, node.source.instructionsPath, node.source.mcpPath].filter(Boolean).join(', ')}`
-      : state;
-    item.tooltip = `Fonte ${state}\n${node.source.repository}\nref: ${node.source.ref}\npath: ${[node.source.pluginPath, node.source.path, node.source.agentsPath, node.source.instructionsPath, node.source.mcpPath].filter(Boolean).join(', ')}`;
-    item.contextValue = node.source.enabled
-      ? 'dexSourceEnabled'
-      : 'dexSourceDisabled';
-    item.iconPath = new vscode.ThemeIcon(
-      node.source.enabled ? 'pass-filled' : 'circle-slash',
-      new vscode.ThemeColor(
-        node.source.enabled ? 'charts.green' : 'disabledForeground',
-      ),
-    );
+    const status = node.source.enabled ? node.status ?? 'not-synced' : 'disabled';
+    const indicators: Record<SyncStatus, { label: string; icon: string; color: string }> = {
+      'not-synced': { label: 'não sincronizada', icon: 'circle-outline', color: 'descriptionForeground' },
+      syncing: { label: 'sincronizando', icon: 'sync~spin', color: 'descriptionForeground' },
+      synced: { label: 'sincronizada', icon: 'pass-filled', color: 'charts.green' },
+      warning: { label: 'sincronizada com avisos', icon: 'warning', color: 'charts.yellow' },
+      disabled: { label: 'inativa', icon: 'circle-slash', color: 'disabledForeground' },
+      'stale-error': { label: 'falha na sincronização (versão anterior instalada)', icon: 'warning', color: 'charts.yellow' },
+      conflict: { label: 'conflito na sincronização', icon: 'error', color: 'errorForeground' },
+      error: { label: 'falha na sincronização', icon: 'error', color: 'errorForeground' },
+      cancelled: { label: 'sincronização cancelada ou interrompida', icon: 'warning', color: 'charts.yellow' },
+    };
+    const indicator = indicators[status];
+    const paths = [node.source.pluginPath, node.source.path, node.source.agentsPath, node.source.instructionsPath, node.source.mcpPath].filter(Boolean).join(', ');
+    item.description = node.source.enabled ? `${indicator.label} · ${node.source.ref} · ${paths}` : indicator.label;
+    const guidance = ['warning', 'stale-error', 'conflict', 'error', 'cancelled'].includes(status)
+      ? '\nConsulte a saída Dex e sincronize novamente após corrigir o problema.' : '';
+    item.tooltip = `Fonte ${indicator.label}\n${node.source.repository}\nref: ${node.source.ref}\npath: ${paths}${guidance}`;
+    item.contextValue = node.source.enabled ? 'dexSourceEnabled' : 'dexSourceDisabled';
+    item.iconPath = new vscode.ThemeIcon(indicator.icon, new vscode.ThemeColor(indicator.color));
     return item;
   }
 
@@ -51,7 +59,7 @@ export class SourcesTreeProvider
     if (node.kind === 'source') return [];
     try {
       const { config } = await this.configs.read(node.folder);
-      return config.sources.map((source) => ({ kind: 'source', folder: node.folder, source }));
+      return Promise.all(config.sources.map(async (source) => ({ kind: 'source' as const, folder: node.folder, source, status: await this.service.getSyncStatus(node.folder, source) })));
     } catch { return []; }
   }
 }

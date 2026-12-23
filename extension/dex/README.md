@@ -138,9 +138,15 @@ A seção **Fontes de skills Dex** lista as fontes globais e as de cada raiz do 
   do Dex durante a ativação; se ele estiver indisponível ou inválido, a extensão
   usa a lista distribuída na instalação.
 - O botão de sincronização do cabeçalho atualiza todas as fontes habilitadas.
-- O ícone e a descrição distinguem fontes ativas e inativas. Os botões de cada
-  fonte permitem ativá-la ou desativá-la, sincronizá-la quando ativa, abrir seu
-  repositório ou removê-la.
+- O ícone verde de OK indica que a fonte foi sincronizada e aplicada ao destino.
+  Uma fonte habilitada, mas ainda não sincronizada, tem ícone neutro. Durante
+  a sincronização, aparece o ícone de progresso; falhas e conflitos aparecem
+  em vermelho, ou em amarelo quando ainda há uma revisão anterior instalada.
+  Avisos de importação e sincronizações canceladas/interrompidas também são
+  destacados em amarelo. A descrição informa o estado e a saída Dex contém
+  detalhes. O último resultado é preservado localmente por fonte e workspace.
+  Fontes inativas ficam em cinza. Os botões de cada fonte permitem ativá-la ou
+  desativá-la, sincronizá-la quando ativa, abrir seu repositório ou removê-la.
 - O menu de três pontos permite abrir `.dex/sync.json` e verificar atualizações.
 
 Clicar em uma fonte apenas a seleciona; o repositório é aberto pelo botão
