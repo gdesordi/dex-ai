@@ -14,20 +14,46 @@ const extensionsValid = (value: unknown): boolean => Object.entries(object(value
   /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(key) && !!object(extension));
 
 function manifestVersion(bytes: Uint8Array | undefined): string {
-  if (!bytes) throw new Error('Agent Plugin sem plugin.json na raiz.');
+  if (!bytes) throw new Error('Agent Plugin sem plugin.json na raiz');
+  const invalid = (reason: string): never => { throw new Error(`plugin.json inválido: ${reason}`); };
+  let manifest: JsonObject;
   try {
-    const manifest = parse(bytes);
-    const version = versions.find(version => manifest.$schema === schemaBase + version + '/plugin.schema.json');
-    if (!version || typeof manifest.name !== 'string' || manifest.name.length > 64 ||
-      !/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(manifest.name)) throw new Error();
-    const strings = ['version', 'description', 'homepage', 'repository', 'license'];
-    if (!only(manifest, ['$schema', 'name', ...strings, 'author', 'keywords', 'extensions']) ||
-      strings.some(key => key in manifest && typeof manifest[key] !== 'string') ||
-      ('keywords' in manifest && !stringArray(manifest.keywords)) ||
-      ('author' in manifest && (!only(object(manifest.author), ['name', 'email', 'url']) || !stringMap(manifest.author))) ||
-      ('extensions' in manifest && !extensionsValid(manifest.extensions))) throw new Error();
-    return version;
-  } catch { throw new Error('plugin.json inválido ou versão Agent Plugins não suportada (1.0.0/1.1.0).'); }
+    manifest = parse(bytes);
+  } catch {
+    return invalid('esperado um objeto JSON válido em UTF-8');
+  }
+
+  const supportedSchemas = versions.map(version => schemaBase + version + '/plugin.schema.json');
+  const schemaHelp = `use um dos esquemas suportados: ${supportedSchemas.join(' ou ')}`;
+  if (!Object.hasOwn(manifest, '$schema')) invalid(`campo "$schema" obrigatório; ${schemaHelp}`);
+  const version = versions.find((_, index) => manifest.$schema === supportedSchemas[index]);
+  if (!version) return invalid(`campo "$schema" não suportado; ${schemaHelp}`);
+
+  if (typeof manifest.name !== 'string' || manifest.name.length > 64 ||
+      !/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(manifest.name)) {
+    invalid('campo "name" obrigatório, ausente ou inválido; use 1 a 64 caracteres, letras minúsculas, números, hífens ou pontos, sem hífens/pontos consecutivos e iniciando e terminando com letra ou número');
+  }
+
+  const strings = ['version', 'description', 'homepage', 'repository', 'license'];
+  if (!only(manifest, ['$schema', 'name', ...strings, 'author', 'keywords', 'extensions'])) {
+    invalid('contém propriedades não previstas pelo schema Agent Plugins');
+  }
+  for (const field of strings) {
+    if (field in manifest && typeof manifest[field] !== 'string') invalid(`campo "${field}" deve ser texto`);
+  }
+  if ('keywords' in manifest && !stringArray(manifest.keywords)) invalid('campo "keywords" deve ser uma lista de textos');
+
+  if ('author' in manifest) {
+    try {
+      if (!only(object(manifest.author), ['name', 'email', 'url']) || !stringMap(manifest.author)) throw new Error();
+    } catch { invalid('campo "author" deve ser um objeto com name, email e/ou url em texto'); }
+  }
+  if ('extensions' in manifest) {
+    try {
+      if (!extensionsValid(manifest.extensions)) throw new Error();
+    } catch { invalid('campo "extensions" deve ser um objeto com namespaces de domínio reverso e valores objeto'); }
+  }
+  return version;
 }
 
 function importMcp(bytes: Uint8Array, version: string, warnings: string[]): Uint8Array | undefined {

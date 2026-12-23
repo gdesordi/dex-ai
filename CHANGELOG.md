@@ -8,6 +8,12 @@ mantidas como histórico.
 
 ## [Não publicado]
 
+## [3.5.1] - 2026-12
+
+### Corrigido
+
+- Explicita o schema obrigatório de Agent Plugins na documentação e identifica a causa de manifestos inválidos (#56).
+
 ## [3.5.0] - 2026-12
 
 ### Adicionado

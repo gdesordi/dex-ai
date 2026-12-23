@@ -45,7 +45,8 @@ independentes. A extensão também detecta conflitos quando duas fontes fornecem
 uma skill com o mesmo nome.
 
 O Dex também importa pacotes [Agent Plugins](https://agent-plugins.org/) em fontes Git privadas
-via `pluginPath`, incluindo catálogos por equipe e stack. Consulte os
+via `pluginPath`, incluindo catálogos por equipe e stack. Cada `plugin.json`
+deve declarar `$schema` e `name`. Consulte os
 [exemplos e limites da importação](extension/dex/README.md#agent-plugins-no-ai-toolkit).
 
 Para a lista completa de comandos e opções, consulte o
