@@ -172,7 +172,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/vscode": "^1.95.0",
+    "@types/vscode": "^1.150.0",
     "@vscode/vsce": "^4.1.1",
     "c8": "^12.0.0",
     "js-yaml": "^4.3.3",
