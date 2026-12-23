@@ -1,5 +1,18 @@
 # Changelog
 
+Todas as mudanças relevantes da extensão Dex serão documentadas neste arquivo.
+
+O formato segue o padrão Keep a Changelog e o projeto utiliza Versionamento
+Semântico.
+
+## [Não publicado]
+
+## [3.4.2] - 2026-12
+
+### Adicionado
+
+- Gates automatizados de segurança, cobertura, validação do catálogo e consistência de manifesto, traduções e versão no CI (#41).
+
 ## [3.4.1] - 2026-12
 
 ### Modificado
@@ -21,12 +34,11 @@
 - Proteção de artefatos locais por manifesto e hashes de conteúdo.
 - Distribuição de instruções e MCP para Kiro, com composição por servidor e preservação de configurações locais.
 
-Todas as mudanças relevantes da extensão Dex serão documentadas neste arquivo.
+## [3.3.3] - 2026-12
 
-O formato segue o padrão Keep a Changelog e o projeto utiliza Versionamento
-Semântico.
+### Corrigido
 
-## [Não publicado]
+- A validação de versão em PRs ignora alterações fora da extensão e mudanças isoladas em `extension/dex/default-sources.json`.
 
 ## [3.3.2] - 2026-12-16
 

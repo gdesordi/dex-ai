@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /extension/dex
+    schedule:
+      interval: weekly
+    groups:
+      npm-compatible:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-compatible:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch

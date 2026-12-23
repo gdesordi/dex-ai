@@ -42,7 +42,7 @@ cadastro:
 O contrato exige:
 
 - `id` único em kebab-case;
-- repositório público do GitHub por HTTPS;
+- repositório Git por HTTPS ou SSH; Git local por padrão;
 - `ref` indicando branch, tag ou commit;
 - `path` POSIX relativo à raiz do repositório;
 - `enabled` para participação na sincronização global.
@@ -92,11 +92,29 @@ extensão usa a mesma versão para validar, empacotar e publicar.
 Execute em `extension/dex/`:
 
 ```sh
-npm install
+npm ci
 npm run compile
 npm run check
-npm test
 ```
+
+O `check` inclui compilação/validação de tipos, testes com cobertura integral,
+validação offline da árvore real de skills e fontes e consistência do manifesto,
+traduções, comandos, lockfile e changelog. O gate de versão roda no CI com as
+revisões Git de base e destino; suas regras também têm testes locais.
+A cobertura exige no mínimo 80% de statements, linhas, branches e funções.
+O c8 usa V8 e source maps; statements e linhas podem coincidir. Inclui
+módulos de produção não importados (zero cobertura), excluindo somente testes
+e `source-provider.ts`, que contém exclusivamente tipos/interfaces.
+O HTML e LCOV ficam em `extension/dex/coverage/` e são disponibilizados
+como artefato do CI. Testes usam arquivos temporários, Git/HTTP simulados ou
+repositório Git de fixture, sem credenciais, sem executar MCP e sem dependência
+da disponibilidade de catálogos externos.
+
+A auditoria real de dependências consulta o npm Registry e roda em um job
+separado (`npm run audit:security`). Para a política e a triagem de avisos
+existentes, consulte [SECURITY.dev.md](extension/dex/SECURITY.dev.md).
+O CodeQL roda no GitHub Actions. Os três jobs (validação, auditoria e CodeQL)
+precisam passar para publicar.
 
 Para gerar um VSIX local sem publicar:
 
@@ -116,10 +134,10 @@ estável `X.Y.Z` de `extension/dex/package.json` aumentar, o workflow publica o
 mesmo VSIX no Visual Studio Marketplace e no Open VSX. Uma mudança sem aumento
 de versão não publica nada. O catálogo de skills continua independente.
 
-Antes da primeira publicação automática:
+Configuração administrativa recomendada (verifique os checks executados antes de marcar como obrigatórios; o YAML sozinho não ativa a proteção). Na inspeção de 23/12/2026, a main estava sem proteção ou ruleset habilitado; a consulta administrativa detalhada retornou 403. A configuração da proteção permanece pendente:
 
-1. Proteja a `main`: exija PR, aprovação e o check **Validar e empacotar extensão**
-   em todos os PRs; não permita push direto ou forçado. A publicação depende
+1. Proteja a `main`: exija PR, aprovação e os checks **Validar e empacotar extensão**, **Auditar dependências** e
+   **Validar segurança do código (CodeQL)** em todos os PRs; não permita push direto ou forçado. A publicação depende
    de um push à `main`, e a proteção é o que garante que ele resulte de um PR.
 2. No GitHub, crie o environment `extension-publish`, permita apenas a branch
    `main` e configure os secrets `VSCE_PAT` (publisher `sordi` no Marketplace)
@@ -127,7 +145,10 @@ Antes da primeira publicação automática:
    publicação e adicione aprovação no ambiente se a equipe quiser um gate manual.
 3. No PR de release, atualize a versão da extensão e seu lockfile (por exemplo
    com `npm version patch --no-git-tag-version` em `extension/dex/`) e registre
-   a versão no changelog. Incremente para uma versão ainda não publicada nas
+   a versão nos changelogs da extensão e do projeto. O mesmo vale para PRs
+   agrupados do Dependabot que alteram arquivos da extensão: revise as mudanças
+   e atualize versão/changelog na branch do PR antes de mesclar. Não há auto-merge
+   irrestrito nem publicação em PRs. Incremente para uma versão ainda não publicada nas
    duas lojas.
 
 Se só uma loja concluir, corrija o erro e reexecute o workflow da mesma revisão.

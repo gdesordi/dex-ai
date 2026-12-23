@@ -30,10 +30,17 @@ local dessa pasta.
 
 - `npm run compile`: compila `src` para `out` e gera source maps.
 - `npm run watch`: recompila automaticamente durante o desenvolvimento.
-- `npm run check`: valida os tipos e executa os testes automatizados com cobertura.
-- `npm test`: compila e executa os testes automatizados e exibe ao final a
-  cobertura de linhas, ramificações e funções dos arquivos carregados pelos
-  testes. Arquivos não carregados não entram no percentual.
+- `npm run check`: valida tipos, testes com cobertura obrigatória, catálogo real e consistência.
+- `npm test`: compila e executa os testes automatizados.
+- `npm run test:coverage`: inclui todo o código de produção, exige 80% em cada
+  métrica e gera HTML/LCOV em `coverage/`; testes e interfaces sem runtime são
+  excluídos. Os módulos não carregados pelos testes entram com cobertura zero.
+- `npm run validate:catalog` (após compilar) e `npm run validate:consistency`:
+  verificam recursos do catálogo, fontes conhecidas, manifesto, comandos,
+  traduções, versão do lockfile e changelog sem rede.
+- `npm run audit:security`: auditoria de segurança de todas as dependências;
+  requer rede; bloqueia altas/críticas e informa moderadas. Consulte
+  [SECURITY.dev.md](SECURITY.dev.md).
 - `npm run vscode:prepublish`: prepara a extensão para empacotamento.
 - `npm run package`: compila e gera o arquivo `.vsix` da versão atual.
 - `npm run publish`: publica a versão atual no Visual Studio Marketplace e, em

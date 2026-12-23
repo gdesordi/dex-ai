@@ -5,10 +5,6 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths:
-      - 'extension/dex/**'
-      - '.github/workflows/extension-release.yml'
-      - '.nvmrc'
 
 permissions:
   contents: read
@@ -23,17 +19,25 @@ jobs:
     outputs:
       release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: extension/dex/package-lock.json
       - run: npm ci
       - run: npm run check
+      - name: Salvar relatórios de cobertura
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dex-coverage
+          path: extension/dex/coverage/
+          retention-days: 14
+          if-no-files-found: warn
       - run: npm run package -- --out dex.vsix
       - name: Verificar avanço de versão da extensão
         id: version
@@ -42,61 +46,64 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
-        run: |
-          node --input-type=module <<'JS'
-          import { execFileSync } from 'node:child_process';
-          import { appendFileSync, readFileSync } from 'node:fs';
-
-          const isPullRequest = process.env.EVENT_NAME === 'pull_request';
-          const before = isPullRequest ? process.env.BASE_SHA : process.env.BEFORE_SHA;
-          if (!/^[0-9a-f]{40}$/.test(before) || /^0+$/.test(before)) {
-            throw new Error('Não foi possível identificar a revisão de referência da main.');
-          }
-
-          if (isPullRequest) {
-            const changes = execFileSync('git', [
-              'diff', '--name-only', '--no-renames', '-z', before, 'HEAD', '--',
-              'extension/dex/', ':(exclude)extension/dex/default-sources.json'
-            ]);
-            if (changes.length === 0) {
-              console.log('Nenhum arquivo da extensão que exija nova versão foi alterado.');
-              appendFileSync(process.env.GITHUB_OUTPUT, 'release=false\n');
-              process.exit(0);
-            }
-          }
-
-          const previous = JSON.parse(execFileSync('git', [
-            'show', before + ':extension/dex/package.json'
-          ], { encoding: 'utf8' })).version;
-          const current = JSON.parse(readFileSync('package.json', 'utf8')).version;
-          function parts(version) {
-            if (typeof version !== 'string' || !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) {
-              throw new Error('Para publicar, use uma versão estável X.Y.Z.');
-            }
-            return version.split('.').map(n => BigInt(n));
-          }
-
-          const oldParts = parts(previous);
-          const newParts = parts(current);
-          const changed = newParts.findIndex((n, i) => n !== oldParts[i]);
-          if (isPullRequest && (changed === -1 || newParts[changed] < oldParts[changed])) {
-            throw new Error(`A versão da extensão no PR (${current}) deve ser maior que a da main (${previous}).`);
-          }
-          if (changed !== -1 && newParts[changed] < oldParts[changed]) {
-            throw new Error('A versão da extensão não pode diminuir na main.');
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT, 'release=' + (changed !== -1) + '\n');
-          JS
-      - uses: actions/upload-artifact@v6
+        run: node scripts/version-gate.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: steps.version.outputs.release == 'true'
         with:
           name: dex-vsix
           path: extension/dex/dex.vsix
           if-no-files-found: error
 
+  audit:
+    name: Auditar dependências
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension/dex
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .nvmrc
+      - run: npm run audit:security
+      - run: node --test scripts/check-security.test.mjs
+
+  codeql:
+    name: Validar segurança do código (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .nvmrc
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          config: |
+            paths-ignore:
+              - extension/dex/src/test/**
+              - extension/dex/scripts/*.test.*
+              - extension/dex/scripts/test/**
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          output: ${{ runner.temp }}/dex-codeql-sarif
+          category: /language:javascript-typescript
+      - name: Bloquear alertas de segurança altos e críticos
+        env:
+          SARIF_DIR: ${{ runner.temp }}/dex-codeql-sarif
+        run: node extension/dex/scripts/check-security.mjs codeql "$SARIF_DIR"
+
   publish:
     name: Publicar nas lojas
-    needs: validate
+    needs: [validate, audit, codeql]
     if: github.event_name == 'push' && github.repository == 'gdesordi/dex-ai' && github.ref == 'refs/heads/main' && needs.validate.outputs.release == 'true'
     runs-on: ubuntu-latest
     environment: extension-publish
@@ -104,16 +111,16 @@ jobs:
       run:
         working-directory: extension/dex
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: extension/dex/package-lock.json
       - run: npm ci
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: dex-vsix
           path: extension/dex
