@@ -1,6 +1,7 @@
 import { KnownSourceDefinition } from './default-sources';
 import { createKnownSourceChoices, KnownSourceChoice } from './known-sources';
 import { parseSyncConfig } from './sync-config';
+import { visiblePersonalSources } from './personal-known-sources';
 
 export const remoteKnownSourcesUrl =
   'https://raw.githubusercontent.com/gdesordi/dex-ai/main/extension/dex/default-sources.json';
@@ -13,14 +14,16 @@ export class RemoteKnownSourcesError extends Error {
 }
 
 export class KnownSourcesCatalog {
-  private choices: readonly KnownSourceChoice[];
+  private definitions: readonly KnownSourceDefinition[];
 
   constructor(fallback: readonly KnownSourceDefinition[]) {
-    this.choices = createKnownSourceChoices(fallback);
+    this.definitions = fallback;
   }
 
-  getChoices(): readonly KnownSourceChoice[] {
-    return this.choices;
+  getOfficial(): readonly KnownSourceDefinition[] { return this.definitions; }
+
+  getChoices(personal: readonly KnownSourceDefinition[] = []): readonly KnownSourceChoice[] {
+    return createKnownSourceChoices([...this.definitions, ...visiblePersonalSources(personal, this.definitions)]);
   }
 
   async refresh(fetcher: typeof fetch = fetch): Promise<void> {
@@ -32,7 +35,7 @@ export class KnownSourcesCatalog {
         `o catálogo remoto respondeu com ${response.status} ${response.statusText}`,
       );
     }
-    this.choices = createKnownSourceChoices(parseRemoteKnownSources(await response.json()));
+    this.definitions = parseRemoteKnownSources(await response.json());
   }
 }
 

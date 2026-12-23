@@ -96,3 +96,6 @@ Se a promoção falhar, a imagem versionada pode permanecer publicada sem a
 atualização de `latest`.
 
 Se optar pela API pública do GitHub e atingir o limite, aguarde o horário informado e sincronize a fonte existente, ou volte ao Git local removendo o campo `provider`. Veja o [guia da extensão](extension/dex/README.md).
+
+Fontes privadas também podem ser distribuídas em um manifesto JSON local;
+veja o [catálogo pessoal de fontes](extension/dex/README.md#catálogo-pessoal-de-fontes).

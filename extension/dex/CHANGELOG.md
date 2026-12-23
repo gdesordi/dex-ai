@@ -7,6 +7,12 @@ Semântico.
 
 ## [Não publicado]
 
+## [3.5.0] - 2026-12
+
+### Adicionado
+
+- Importação de catálogo pessoal de fontes por arquivo JSON, com validação, confirmação e seleção global/local (#53).
+
 ## [3.4.2] - 2026-12
 
 ### Adicionado

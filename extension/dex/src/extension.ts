@@ -11,6 +11,7 @@ import { SyncSource } from './sync-types';
 import { newlyDisabledSourceIds } from './source-composition';
 import { fallbackKnownSources } from './default-sources';
 import { KnownSourcesCatalog } from './remote-known-sources';
+import { personalCatalogKey, parsePersonalCatalog, planPersonalImport, serializePersonalCatalog } from './personal-known-sources';
 import { runInitialSourceSync } from './initial-source-sync';
 import { ignoredRevisionKey } from './source-revision';
 import {
@@ -213,6 +214,44 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   );
 
+  const personalSources = () => {
+    const stored = context.globalState.get<string>(personalCatalogKey);
+    return stored === undefined ? [] : parsePersonalCatalog(stored);
+  };
+  let importing = false;
+  const importSourcesCommand = vscode.commands.registerCommand('dex.importSources', async () => {
+    if (importing) return;
+    importing = true;
+    try {
+      const selected = await vscode.window.showOpenDialog({
+        canSelectFiles: true, canSelectFolders: false, canSelectMany: false,
+        filters: { JSON: ['json'] }, title: 'Importar catálogo pessoal de fontes',
+      });
+      if (!selected?.length) return;
+      const incoming = parsePersonalCatalog(new TextDecoder('utf-8', { fatal: true }).decode(await vscode.workspace.fs.readFile(selected[0])));
+      const official = () => [...fallbackKnownSources, ...knownSourcesCatalog.getOfficial()];
+      const existing = personalSources();
+      const plan = planPersonalImport(existing, incoming, official());
+      const summary = `${plan.added} nova(s), ${plan.updated} atualização(ões), ${plan.unchanged} inalterada(s).`;
+      if (!plan.added && !plan.updated) {
+        void vscode.window.showInformationMessage(`Catálogo pessoal sem alterações: ${summary}`);
+        return;
+      }
+      const choice = await vscode.window.showWarningMessage(
+        `Importar catálogo pessoal: ${summary} Nenhum repositório será acessado nem artefato instalado.`,
+        { modal: true, detail: incoming.map(item => item.source.id).join(', ') }, 'Importar catálogo',
+      );
+      if (choice !== 'Importar catálogo') return;
+      // Official refresh may have finished while the confirmation was open.
+      const verified = planPersonalImport(personalSources(), incoming, official());
+      if (serializePersonalCatalog(verified.definitions) !== serializePersonalCatalog(plan.definitions)) throw new Error('Catálogo alterado durante a confirmação.');
+      await context.globalState.update(personalCatalogKey, serializePersonalCatalog(verified.definitions));
+      void vscode.window.showInformationMessage(`Catálogo pessoal importado: ${summary} Use Adicionar fonte para instalar.`);
+    } catch {
+      void vscode.window.showErrorMessage('Importação recusada: manifesto inválido, credenciais, conflito ou falha de leitura/gravação. Nenhuma fonte foi instalada.');
+    } finally { importing = false; }
+  });
+
   const addSourceCommand = vscode.commands.registerCommand(
     'dex.addSource',
     async () => {
@@ -220,7 +259,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!folder) return;
 
       const sourceChoice = await vscode.window.showQuickPick(
-        knownSourcesCatalog.getChoices(),
+        knownSourcesCatalog.getChoices(personalSources()),
         {
           title: 'Adicionar fonte de skills',
           placeHolder: 'Escolha uma fonte',
@@ -491,6 +530,7 @@ export function activate(context: vscode.ExtensionContext): void {
     removeSourceCommand,
     openSyncConfigCommand,
     addSourceCommand,
+    importSourcesCommand,
     syncSourcesCommand,
     checkSkillsUpdatesCommand,
     answerSpecQuestionnaireCommand,
