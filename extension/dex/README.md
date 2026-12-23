@@ -1,6 +1,6 @@
 # Dex
 
-Dex gerencia fontes públicas de skills e agentes hospedados no GitHub e compõe os
+Dex gerencia fontes públicas e privadas de skills e agentes em repositórios Git e compõe os
 catálogos no workspace ou no perfil global pelo Visual Studio Code ou pelo Kiro.
 
 ## Como usar
@@ -74,7 +74,7 @@ Exemplo de configuração:
 }
 ```
 
-Cada fonte define um identificador único, a URL pública do GitHub, uma branch,
+Cada fonte define um identificador único, a URL HTTPS ou SSH do repositório Git, uma branch,
 tag ou commit, o caminho do catálogo de skills no repositório e se participa
 das sincronizações. `agentsPath` é opcional e define o caminho dos agentes no
 mesmo repositório. Em workspaces com várias raízes, os comandos globais
@@ -98,10 +98,7 @@ configuração é preservada para uma nova tentativa manual.
 
 Durante a composição, as pastas de skills e agentes permanecem no lugar e
 somente seu conteúdo é substituído. A extensão mantém uma cópia temporária do
-conteúdo anterior para restauração em caso de falha. Como esses destinos são
-gerenciados pela Dex, itens gerenciados são substituídos na próxima composição.
-No destino global, itens externos são preservados; um nome já existente que não
-seja gerenciado pela Dex impede a instalação dessa composição.
+conteúdo anterior para restauração em caso de falha. Itens locais de nomes diferentes são preservados. A Dex registra a origem e o hash dos itens instalados; colisões com artefatos locais ou alterações em itens gerenciados bloqueiam a composição. Mova ou faça backup do item em conflito antes de tentar novamente.
 
 Se o download de uma fonte falhar durante a sincronização global, a extensão
 registra a falha e usa sua última cópia local válida, quando disponível, para
@@ -187,3 +184,41 @@ spec usando as respostas diretamente do JSON.
 
 Os comandos acompanham o idioma do editor em inglês ou português do Brasil.
 Nenhuma fonte é consultada ou sincronizada automaticamente durante a ativação.
+
+
+## Fontes privadas (Azure Repos e outros servidores Git)
+
+Instale o Git e configure previamente o acesso pelo Git Credential Manager
+ou SSH, conforme a política da organização. A Dex usa o Git local, sem solicitar
+ou armazenar tokens e sem abrir prompts interativos. Confirme o acesso com
+`git ls-remote <URL>` antes de sincronizar. Use URLs HTTPS sem credenciais ou
+URLs SSH completas (`ssh://git@host/caminho`); não use URLs com PAT.
+Repositórios HTTPS em github.com continuam usando a API pública por padrão;
+para GitHub privado, declare `"provider": "git"`.
+
+Exemplo de `.dex/sync.json` versionado no projeto:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": "team/skills"
+    },
+    {
+      "id": "tlpp",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "path": "stacks/tlpp/skills"
+    }
+  ]
+}
+```
+
+Adicione as fontes de Angular e .NET conforme necessário, usando
+`stacks/angular/skills` e `stacks/dotnet/skills`. O Git baixa a revisão
+em um repositório temporário sem checkout e remove esse repositório ao final.
+A configuração privada não precisa ser publicada no catálogo público Dex.

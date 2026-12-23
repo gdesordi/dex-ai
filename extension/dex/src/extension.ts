@@ -181,6 +181,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (confirmation !== 'Remover fonte') return;
 
       try {
+        await sourceService.removeSourceSkills(node.folder, [node.source.id]);
         await workspaceConfigManager.removeSource(node.folder, node.source.id);
         sourcesTree.refresh();
         const cacheChoice = await vscode.window.showInformationMessage(
@@ -289,9 +290,12 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!id) return;
       const repository = await promptInputValue(
         'Adicionar fonte — Repositório',
-        'Digite a URL pública do GitHub',
+        'Digite a URL HTTPS ou SSH do repositório Git',
       );
       if (!repository) return;
+      const providerChoice = await vscode.window.showQuickPick(['Automático', 'Git (autenticado)'], { title: 'Provedor de acesso' });
+      if (!providerChoice) return;
+      const provider = providerChoice === 'Git (autenticado)' ? 'git' : undefined;
       const ref = await promptInputValue(
         'Adicionar fonte — Referência',
         'Digite uma branch, tag ou commit',
@@ -324,6 +328,7 @@ export function activate(context: vscode.ExtensionContext): void {
         await workspaceConfigManager.addSource(folder, {
           id,
           repository,
+          provider,
           ref,
           path: sourcePath,
           agentsPath,

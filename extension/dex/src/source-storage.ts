@@ -50,6 +50,7 @@ export class SourceStorage {
 
       const metadata: SourceMetadata = {
         sourceId: source.id,
+        provider: source.provider,
         repository: source.repository,
         requestedRef: source.ref,
         sourcePath: source.path,

@@ -124,10 +124,14 @@ function parseSource(value: unknown, index: number): SyncSource {
     );
   }
 
-  const repository = normalizeGitHubRepository(
+  const repository = normalizeRepository(
     requireString(source.repository, label, 'repository'),
     label,
   );
+  if (source.provider !== undefined && source.provider !== 'git' && source.provider !== 'github') {
+    throw new SyncConfigError(`${label}, campo “provider”: use git ou github`);
+  }
+  if (source.provider === 'github' && !repository.startsWith('https://github.com/')) throw new SyncConfigError('provider github exige URL do GitHub');
   const ref = validateGitRef(requireString(source.ref, label, 'ref'), label);
   const path = validateRepositoryPath(
     source.path === undefined
@@ -170,29 +174,16 @@ function isGctDefaultSource(source: Record<string, unknown>): boolean {
     source.path === gctSkillsSource.path;
 }
 
-function normalizeGitHubRepository(value: string, label: string): string {
+function normalizeRepository(value: string, label: string): string {
   let repositoryUrl: URL;
-  try {
-    repositoryUrl = new URL(value);
-  } catch {
-    throw new SyncConfigError(
-      `${label}, campo “repository”: informe uma URL HTTPS do GitHub`,
-    );
+  try { repositoryUrl = new URL(value); }
+  catch { throw new SyncConfigError(`${label}, campo “repository”: informe uma URL HTTPS ou SSH Git`); }
+  if (!['https:', 'ssh:'].includes(repositoryUrl.protocol) || repositoryUrl.password ||
+      (repositoryUrl.username && repositoryUrl.protocol !== 'ssh:') || repositoryUrl.search || repositoryUrl.hash ||
+      !repositoryUrl.hostname || !repositoryUrl.pathname || repositoryUrl.pathname === '/' || /[\\\s]/.test(value)) {
+    throw new SyncConfigError(`${label}, campo “repository”: informe uma URL HTTPS ou SSH Git sem credenciais`);
   }
-
-  if (
-    repositoryUrl.protocol !== 'https:' ||
-    repositoryUrl.hostname.toLowerCase() !== 'github.com' ||
-    repositoryUrl.username ||
-    repositoryUrl.password ||
-    repositoryUrl.search ||
-    repositoryUrl.hash
-  ) {
-    throw new SyncConfigError(
-      `${label}, campo “repository”: informe uma URL pública HTTPS do GitHub`,
-    );
-  }
-
+  if (repositoryUrl.hostname.toLowerCase() !== 'github.com' || repositoryUrl.protocol !== 'https:') return repositoryUrl.toString().replace(/\/$/, '');
   const segments = repositoryUrl.pathname.split('/').filter(Boolean);
   if (segments.length !== 2) {
     throw new SyncConfigError(
@@ -217,6 +208,7 @@ function validateGitRef(value: string, label: string): string {
   if (
     invalidGitRefPattern.test(value) ||
     value === '@' ||
+    value.startsWith('-') ||
     value.startsWith('/') ||
     value.endsWith('/') ||
     value.endsWith('.') ||

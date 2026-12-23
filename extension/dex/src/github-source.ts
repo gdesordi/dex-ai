@@ -14,10 +14,8 @@ interface GitHubCommitResponse {
   sha?: string;
 }
 
-export interface DownloadedCatalog {
-  resolvedCommit: string;
-  files: Map<string, Uint8Array>;
-}
+import { DownloadedCatalog, SourceProvider } from './source-provider';
+export { DownloadedCatalog } from './source-provider';
 
 export type FetchLike = (
   input: string | URL | Request,
@@ -42,7 +40,7 @@ export class GitHubSourceError extends Error {
   }
 }
 
-export class GitHubSourceProvider {
+export class GitHubSourceProvider implements SourceProvider {
   constructor(private readonly fetcher: FetchLike = fetch) {}
 
   async resolveCommit(source: SyncSource, signal?: AbortSignal): Promise<string> {
@@ -152,7 +150,7 @@ export function validateRemotePath(path: string, sourceId: string): void {
   if (
     path.startsWith('/') ||
     path.includes('\\') ||
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
+    segments.some((segment) => !segment || segment === '.' || segment === '..' || /[:\x00-\x1f<>|?*"]/u.test(segment) || /[. ]$/.test(segment) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(segment))
   ) {
     throw new GitHubSourceError(
       'unsafe-path',

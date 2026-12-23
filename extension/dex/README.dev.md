@@ -156,3 +156,7 @@ um comando, mantenha a mesma chave nos dois catálogos `package.nls.json` e
    `.specs/dex/<feature>/`, execute **Dex: Responder questionário de
    especificação** e confirme o uso de sugestões, edição, autosave, retomada e
    atualização do status.
+
+## Provedores Git
+
+O contrato `SourceProvider` isola resolução de revisão e download. O provider GitHub público permanece padrão; `GitSourceProvider` usa Git local para outros servidores ou quando `provider: git` é configurado. A composição usa um manifesto local por workspace/editor com hashes de conteúdo e detecta colisões antes de escrever.

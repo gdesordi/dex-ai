@@ -1,7 +1,7 @@
 # Dex AI
 
 Dex AI é uma extensão compatível com Visual Studio Code e Kiro que sincroniza
-skills de múltiplos repositórios públicos do GitHub para o workspace ou a pasta
+skills de múltiplos repositórios Git públicos ou privados para o workspace ou a pasta
 global do usuário.
 
 ## Como usar
@@ -35,7 +35,7 @@ nas fontes de todas as pastas abertas.
 Para cada atualização encontrada, é possível sincronizar a fonte ou ignorar o
 commit informado até que uma nova versão esteja disponível.
 
-Uma fonte possui um identificador, a URL pública do GitHub, uma branch, tag ou
+Uma fonte possui um identificador, a URL HTTPS ou SSH do repositório Git, uma branch, tag ou
 commit e o caminho da pasta de skills no repositório. O cadastro guiado solicita
 essas informações e atualiza a Tree View automaticamente.
 

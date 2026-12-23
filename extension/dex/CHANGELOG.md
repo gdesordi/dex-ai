@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0] - 2026-12
+
+### Adicionado
+
+- Fontes Git privadas e Azure Repos, com provider Git genérico e autenticação local.
+- Proteção de artefatos locais por manifesto e hashes de conteúdo.
+
 Todas as mudanças relevantes da extensão Dex serão documentadas neste arquivo.
 
 O formato segue o padrão Keep a Changelog e o projeto utiliza Versionamento
