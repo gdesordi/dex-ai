@@ -44,6 +44,7 @@ export class SourceStorage {
         repository: source.repository,
         requestedRef: source.ref,
         sourcePath: source.path,
+        pluginPath: source.pluginPath,
         agentsPath: source.agentsPath,
         instructionsPath: source.instructionsPath,
         mcpPath: source.mcpPath,

@@ -43,6 +43,10 @@ Em workspaces com várias raízes, cada pasta mantém fontes e sincronização
 independentes. A extensão também detecta conflitos quando duas fontes fornecem
 uma skill com o mesmo nome.
 
+O Dex também importa pacotes [Agent Plugins](https://agent-plugins.org/) em fontes Git privadas
+via `pluginPath`, incluindo catálogos por equipe e stack. Consulte os
+[exemplos e limites da importação](extension/dex/README.md#agent-plugins-no-ai-toolkit).
+
 Para a lista completa de comandos e opções, consulte o
 [README da extensão](extension/dex/README.md).
 

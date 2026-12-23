@@ -301,23 +301,35 @@ export function activate(context: vscode.ExtensionContext): void {
         'Digite uma branch, tag ou commit',
       );
       if (!ref) return;
-      const sourcePathInput = await vscode.window.showInputBox({
-        title: 'Adicionar fonte — Pasta de skills',
-        placeHolder: 'Caminho relativo ou vazio para fonte sem skills',
-        value: 'skills',
-      });
-      if (sourcePathInput === undefined) return;
-      const sourcePath = sourcePathInput.trim() || null;
-      const agentsPathInput = await vscode.window.showInputBox({
-        title: 'Adicionar fonte — Pasta de agentes (opcional)',
-        placeHolder: 'Digite o caminho relativo dos agentes ou deixe em branco',
-      });
-      if (agentsPathInput === undefined) return;
-      const agentsPath = agentsPathInput.trim() || undefined;
-      const instructions = await vscode.window.showInputBox({ title: 'Adicionar fonte — Pasta de instruções (opcional)' });
-      if (instructions === undefined) return;
-      const mcp = await vscode.window.showInputBox({ title: 'Adicionar fonte — Pasta de MCP (opcional)' });
-      if (mcp === undefined) return;
+      const format = await vscode.window.showQuickPick(['Catálogos manuais', 'Agent Plugin'], { title: 'Formato da fonte' });
+      if (!format) return;
+      let pluginPath: string | undefined;
+      let sourcePath: string | null = null;
+      let agentsPath: string | undefined;
+      let instructions: string | undefined;
+      let mcp: string | undefined;
+      if (format === 'Agent Plugin') {
+        pluginPath = await promptInputValue('Adicionar fonte — Agent Plugin', 'Pasta com plugin.json; use . para a raiz');
+        if (!pluginPath) return;
+      } else {
+        const sourcePathInput = await vscode.window.showInputBox({
+          title: 'Adicionar fonte — Pasta de skills',
+          placeHolder: 'Caminho relativo ou vazio para fonte sem skills',
+          value: 'skills',
+        });
+        if (sourcePathInput === undefined) return;
+        sourcePath = sourcePathInput.trim() || null;
+        const agentsPathInput = await vscode.window.showInputBox({
+          title: 'Adicionar fonte — Pasta de agentes (opcional)',
+          placeHolder: 'Digite o caminho relativo dos agentes ou deixe em branco',
+        });
+        if (agentsPathInput === undefined) return;
+        agentsPath = agentsPathInput.trim() || undefined;
+        instructions = await vscode.window.showInputBox({ title: 'Adicionar fonte — Pasta de instruções (opcional)' });
+        if (instructions === undefined) return;
+        mcp = await vscode.window.showInputBox({ title: 'Adicionar fonte — Pasta de MCP (opcional)' });
+        if (mcp === undefined) return;
+      }
       const enabledChoice = await vscode.window.showQuickPick(
         [
           { label: 'Ativada', description: 'Participa das sincronizações' },
@@ -337,9 +349,10 @@ export function activate(context: vscode.ExtensionContext): void {
           provider,
           ref,
           path: sourcePath,
+          pluginPath,
           agentsPath,
-          instructionsPath: instructions.trim() || undefined,
-          mcpPath: mcp.trim() || undefined,
+          instructionsPath: instructions?.trim() || undefined,
+          mcpPath: mcp?.trim() || undefined,
           enabled: enabledChoice.label === 'Ativada',
         } as SyncSource);
         sourcesTree.refresh();

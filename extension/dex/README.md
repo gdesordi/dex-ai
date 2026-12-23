@@ -275,3 +275,112 @@ Outros servidores e campos de configuração locais são preservados.
 A remoção/desativação exclui somente itens gerenciados e não alterados.
 No VS Code, instruções e MCP ainda não são instalados; skills e agentes
 continuam utilizando os destinos anteriores.
+
+## Agent Plugins no AI Toolkit
+
+A alternativa aos caminhos manuais é importar um pacote conforme o formato
+[Agent Plugins](https://agent-plugins.org/), com `plugin.json` na raiz de
+cada pacote (versões do esquema 1.0.0 e 1.1.0). Por exemplo:
+
+```text
+ai-toolkit/
+├── team/
+│   ├── plugin.json
+│   ├── skills/
+│   │   └── code-review/
+│   │       └── SKILL.md
+│   ├── instructions/
+│   │   └── team.md
+│   ├── dev.kiro/
+│   │   └── steering/
+│   │       └── workflow.md
+│   └── mcp.json
+└── stacks/
+    ├── dotnet/
+    │   └── plugin.json
+    ├── tlpp/
+    │   └── plugin.json
+    └── angular/
+        └── plugin.json
+```
+
+Exemplo de `team/plugin.json`:
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "team",
+  "version": "1.0.0",
+  "description": "Práticas de engenharia da equipe"
+}
+```
+
+Em `.dex/sync.json`, selecione somente os pacotes pertinentes ao projeto.
+Um projeto TL++ pode usar:
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "team",
+      "provider": "git",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "pluginPath": "team"
+    },
+    {
+      "id": "tlpp",
+      "provider": "git",
+      "repository": "https://dev.azure.com/org/project/_git/ai-toolkit",
+      "ref": "v1.0.0",
+      "pluginPath": "stacks/tlpp"
+    }
+  ]
+}
+```
+
+Use `pluginPath: "."` para um pacote na raiz do repositório. No comando
+Adicionar fonte, selecione **Agent Plugin**. Não combine `pluginPath` com
+`path` (exceto `null`), `agentsPath`, `instructionsPath` ou `mcpPath`
+na mesma fonte. Fontes antigas continuam funcionando.
+
+| Componente do pacote | Distribuição pelo Dex |
+| --- | --- |
+| `skills/<nome>/SKILL.md` e recursos | Skills no destino do editor |
+| `instructions/*.md` | Convenção Dex, não parte do padrão; steering do Kiro |
+| `dev.kiro/steering/*.md` | Steering específico do Kiro |
+| `mcp.json` | Servidores MCP no Kiro |
+| `hooks.json`, runtime do plugin, agentes e outras extensões | Não importados |
+
+Exemplo de `mcp.json` do pacote (mesma versão de esquema do manifesto):
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "docs": {
+      "type": "streamable-http",
+      "url": "https://example.org/mcp"
+    }
+  }
+}
+```
+
+O Dex importa a configuração MCP sem executar comandos: stdio com executável
+disponível no PATH e argumentos/ambiente independentes do diretório do pacote;
+HTTP e SSE são convertidos para a configuração por URL do Kiro, que seleciona
+o transporte. Não há garantia de reprodução do transporte inicial do padrão.
+O Dex não oferece um runtime de plugins: caminhos de executáveis do pacote,
+`cwd`, variáveis `PLUGIN_ROOT` / `PLUGIN_DATA`, hooks, extensões de servidores
+e instruções dinâmicas de Powers não são suportados. Não são importadas
+aprovações de ferramentas. Servidores novos ficam desativados e as escolhas
+locais de servidores já gerenciados são preservadas, conforme acima.
+
+O manifesto inválido impede a atualização do pacote. Skills ou servidores
+inválidos/não suportados são individuais e ignorados com aviso no canal Dex;
+um MCP inválido é ignorado como componente. A composição reflete os componentes
+importáveis da revisão atual, inclusive remoções de itens gerenciados (sujeitas
+à proteção por hash). Colisões de nomes de artefatos não são sobrescritas.
+O suporte é de importação do formato, não de execução nativa ou de conformidade
+integral com o padrão Agent Plugins.

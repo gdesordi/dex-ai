@@ -3,6 +3,7 @@ import { SyncSource } from './sync-types';
 export interface GitHubTreeEntry {
   path: string;
   type: string;
+  mode?: string;
 }
 
 interface GitHubTreeResponse {
@@ -102,9 +103,9 @@ export class GitHubSourceProvider implements SourceProvider {
       );
     }
 
-    const prefix = `${path}/`;
+    const prefix = path === '.' ? '' : `${path}/`;
     const entries = (tree.tree ?? []).filter(
-      (entry) => entry.type === 'blob' && entry.path.startsWith(prefix),
+      (entry) => (entry.type === 'blob' || entry.type === 'commit') && entry.path.startsWith(prefix),
     );
     if (entries.length === 0) {
       throw new GitHubSourceError(
@@ -121,6 +122,9 @@ export class GitHubSourceProvider implements SourceProvider {
         const entry = entries[nextIndex++];
         const relativePath = entry.path.slice(prefix.length);
         validateRemotePath(relativePath, source.id);
+        if (entry.type !== 'blob' || (entry.mode && !['100644', '100755'].includes(entry.mode))) {
+          throw new GitHubSourceError('unsafe-path', `${source.id}: entrada Git não suportada (link ou submódulo)`);
+        }
         const encodedPath = entry.path.split('/').map(encodeURIComponent).join('/');
         const response = await this.fetcher(
           `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/${commit}/${encodedPath}`,

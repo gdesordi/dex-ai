@@ -110,7 +110,7 @@ function sourceMatchesDefaultCatalog(
   return (
     source.repository === defaultSource.repository &&
     source.ref === defaultSource.ref &&
-    source.path === defaultSource.path
+    source.path === defaultSource.path && source.pluginPath === defaultSource.pluginPath
   );
 }
 
@@ -133,7 +133,13 @@ function parseSource(value: unknown, index: number): SyncSource {
   }
   if (source.provider === 'github' && !repository.startsWith('https://github.com/')) throw new SyncConfigError('provider github exige URL do GitHub');
   const ref = validateGitRef(requireString(source.ref, label, 'ref'), label);
-  const path = source.path === null ? null : validateRepositoryPath(
+  const pluginPath = source.pluginPath === undefined ? undefined :
+    source.pluginPath === '.' ? '.' : validateRepositoryPath(requireString(source.pluginPath, label, 'pluginPath'), label, 'pluginPath');
+  if (pluginPath && ((source.path !== undefined && source.path !== null) ||
+      ['agentsPath', 'instructionsPath', 'mcpPath'].some(key => source[key] !== undefined))) {
+    throw new SyncConfigError(`${label}: pluginPath não pode ser combinado com caminhos de catálogos manuais`);
+  }
+  const path = source.path === null || pluginPath ? null : validateRepositoryPath(
     source.path === undefined
       ? 'skills'
       : requireString(source.path, label, 'path'),
@@ -148,7 +154,7 @@ function parseSource(value: unknown, index: number): SyncSource {
       );
   const instructionsPath = source.instructionsPath === undefined ? undefined : validateRepositoryPath(requireString(source.instructionsPath, label, 'instructionsPath'), label, 'instructionsPath');
   const mcpPath = source.mcpPath === undefined ? undefined : validateRepositoryPath(requireString(source.mcpPath, label, 'mcpPath'), label, 'mcpPath');
-  if (path === null && !agentsPath && !instructionsPath && !mcpPath) throw new SyncConfigError(`${label}: declare ao menos um catálogo`);
+  if (path === null && !agentsPath && !instructionsPath && !mcpPath && !pluginPath) throw new SyncConfigError(`${label}: declare ao menos um catálogo`);
   const enabled =
     source.enabled === undefined
       ? true
@@ -162,6 +168,7 @@ function parseSource(value: unknown, index: number): SyncSource {
     path,
     enabled,
   };
+  if (pluginPath !== undefined) normalized.pluginPath = pluginPath;
   if (instructionsPath !== undefined) normalized.instructionsPath = instructionsPath;
   if (mcpPath !== undefined) normalized.mcpPath = mcpPath;
   if (agentsPath !== undefined) {
@@ -240,7 +247,7 @@ function validateRepositoryPath(
   const segments = value.split('/');
   if (
     segments.length === 0 ||
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
+    segments.some((segment) => !segment || segment === '.' || segment === '..' || /[\x00-\x1f]/.test(segment))
   ) {
     throw new SyncConfigError(
       `${label}, campo “${field}”: segmentos vazios, “.” e “..” não são permitidos`,

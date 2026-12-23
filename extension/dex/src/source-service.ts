@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as os from 'node:os';
+import { discoverAgentPlugin } from './agent-plugin';
 import { validateCatalog } from './catalog-validator';
 import { GitHubSourceError, GitHubSourceProvider } from './github-source';
 import { GitSourceProvider } from './git-source';
@@ -250,14 +251,18 @@ export class SourceService {
     const desired = new Map<string, DesiredEntry>();
     const names = new Set<string>();
     for (const source of sources) {
+      // Um plugin novo não deve adotar arquivos de um cache legado incompatível.
+      if (source.pluginPath && migration) continue;
       for (const kind of ['skills', 'agents', 'instructions', 'mcp'] as const) {
         const configured = { skills: source.path, agents: source.agentsPath, instructions: source.instructionsPath, mcp: source.mcpPath }[kind];
-        if (!configured) continue;
+        if (!configured && !source.pluginPath) continue;
         const destination = artifactDestination(target, kind, this.configs.isGlobal(folder));
         if (!destination) { if (!migration) this.log(`Artefato ${kind} não suportado neste editor.`); continue; }
-        const active = await this.getActiveCatalogUri(folder, source.id, kind);
+        const active = source.pluginPath
+          ? vscode.Uri.joinPath(this.storage.getActiveUri(folder, source.id), kind)
+          : await this.getActiveCatalogUri(folder, source.id, kind);
         if (!(await exists(active))) {
-          if (migration) continue;
+          if (migration || source.pluginPath) continue;
           throw new Error(`A fonte “${source.id}” não possui catálogo válido de ${kind}.`);
         }
         for (const [name, type] of await vscode.workspace.fs.readDirectory(active)) {
@@ -329,9 +334,18 @@ export class SourceService {
     signal: AbortSignal,
   ): Promise<SourceSyncResult> {
     this.log(
-      `Fonte “${source.id}”: consultando ${source.repository}, referência “${source.ref}”, pasta “${source.path}”.`,
+      `Fonte “${source.id}”: consultando ${source.repository}, referência “${source.ref}”, pasta “${source.pluginPath ?? source.path}”.`,
     );
     const provider = this.provider(source);
+    if (source.pluginPath) {
+      const downloaded = await provider.download(source, signal, undefined, source.pluginPath);
+      const plugin = discoverAgentPlugin(source.id, downloaded);
+      for (const warning of plugin.warnings) this.log(`Fonte “${source.id}”: aviso: ${warning}`);
+      const metadata = await this.storage.install(folder, source, plugin.skills, undefined, plugin.skillCount, 0,
+        { instructions: plugin.instructions, mcp: plugin.mcp });
+      this.log(`Fonte “${source.id}”: cache Agent Plugin atualizado.`);
+      return { sourceId: source.id, status: 'synced', metadata, message: plugin.warnings.length ? plugin.warnings.join(' ') : undefined };
+    }
     const catalog = source.path ? await provider.download(source, signal) :
       { resolvedCommit: await provider.resolveCommit(source, signal), files: new Map<string, Uint8Array>() };
     const validated = source.path ? validateCatalog(source.id, catalog.files) : { skills: [], warnings: [] };

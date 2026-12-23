@@ -8,6 +8,7 @@ export interface SyncSource extends Record<string, unknown> {
   repository: string;
   ref: string;
   path: string | null;
+  pluginPath?: string;
   agentsPath?: string;
   instructionsPath?: string;
   mcpPath?: string;
@@ -34,6 +35,7 @@ export interface SourceMetadata {
   repository: string;
   requestedRef: string;
   sourcePath?: string | null;
+  pluginPath?: string;
   agentsPath?: string;
   instructionsPath?: string;
   mcpPath?: string;

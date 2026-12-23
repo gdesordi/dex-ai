@@ -68,15 +68,16 @@ export class GitSourceProvider implements SourceProvider {
     const expected = resolvedCommit ?? await this.resolveCommit(source, signal);
     return this.withRepository(async cwd => {
       const commit = await this.fetchCommit(source, cwd, signal, expected);
-      const entries = (await this.git(['ls-tree', '-r', '-z', commit, '--', path], cwd, signal)).toString().split('\0').filter(Boolean);
+      const entries = (await this.git(['ls-tree', '-r', '-z', commit, '--', ...(path === '.' ? [] : [path])], cwd, signal)).toString().split('\0').filter(Boolean);
       const files = new Map<string, Uint8Array>();
       for (const entry of entries) {
         signal?.throwIfAborted();
         const tab = entry.indexOf('\t');
         const [mode, type, object] = entry.slice(0, tab).split(' ');
         const full = entry.slice(tab + 1);
-        if (!full.startsWith(path + '/')) continue;
-        const relative = full.slice(path.length + 1);
+        const prefix = path === '.' ? '' : path + '/';
+        if (!full.startsWith(prefix)) continue;
+        const relative = full.slice(prefix.length);
         validateRemotePath(relative, source.id);
         if (type !== 'blob' || !['100644', '100755'].includes(mode) || !sha.test(object)) throw new Error('Catálogo contém entrada Git não suportada (link ou submódulo).');
         files.set(relative, await this.git(['cat-file', 'blob', object], cwd, signal));

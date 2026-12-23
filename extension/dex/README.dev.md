@@ -52,6 +52,7 @@ local dessa pasta.
 - `src/github-source.ts`: resolução e download de fontes públicas do GitHub.
 - `src/catalog-validator.ts`: validação das skills e de seus frontmatters.
 - `src/source-storage.ts`: armazenamento isolado e transacional por fonte.
+- `src/agent-plugin.ts`: validação do manifesto e importação dos componentes Agent Plugins, sem runtime.
 - `src/source-service.ts`: sincronização em lote e composição do workspace.
 - `src/sources-tree.ts`: provider da Tree View de fontes.
 - `src/spec-questionnaire.ts`: contrato, parsing, serialização, status e
@@ -162,3 +163,9 @@ um comando, mantenha a mesma chave nos dois catálogos `package.nls.json` e
 O contrato `SourceProvider` isola resolução de revisão e download. O provider GitHub público permanece padrão; `GitSourceProvider` usa Git local para outros servidores ou quando `provider: git` é configurado. A composição usa um manifesto local por workspace/editor com hashes de conteúdo e detecta colisões antes de escrever.
 
 `artifactDestination` define destinos por tipo de artefato e editor. `managed-artifacts.ts` planeja mudanças e rollback antes de escrever; `mcp-composition.ts` valida fragmentos e normaliza os campos gerenciados por servidor, mantendo opções de autorização exclusivamente locais.
+
+
+Fontes com `pluginPath` baixam o pacote de um único commit, validam o manifesto e
+normalizam os componentes para o cache comum. A revisão instalada inclui o
+caminho do plugin; componentes ausentes são opcionais. A composição continua
+usando os adaptadores de destino e o manifesto de propriedade por hash.

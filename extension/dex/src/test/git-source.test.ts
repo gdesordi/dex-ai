@@ -33,6 +33,10 @@ test('Git privado simulado: resolve branch, tag anotada e commit, baixa apenas o
       assert.deepEqual([...result.files.keys()], ['example/SKILL.md']);
       assert.equal(Buffer.from(result.files.get('example/SKILL.md')!).toString(), 'example');
     }
+    const root = await provider.download(source, undefined, undefined, '.');
+    assert.deepEqual([...root.files.keys()], ['ignored.txt', 'team/skills/example/SKILL.md']);
+    const plugin = await provider.download(source, undefined, undefined, 'team');
+    assert.deepEqual([...plugin.files.keys()], ['skills/example/SKILL.md']);
     await assert.rejects(provider.download(source, undefined, undefined, 'missing'), /inexistente/);
     const controller = new AbortController(); controller.abort();
     await assert.rejects(provider.download(source, controller.signal));
