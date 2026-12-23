@@ -7,6 +7,12 @@ Semântico.
 
 ## [Não publicado]
 
+## [3.5.2] - 2026-12
+
+### Corrigido
+
+- Tree View distingue habilitação de sucesso da sincronização; informa falhas, avisos, conflitos e cache anterior, preservando o último resultado por fonte e destino (#58).
+
 ## [3.5.1] - 2026-12
 
 ### Corrigido

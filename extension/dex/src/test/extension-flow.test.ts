@@ -133,6 +133,7 @@ test('ativação, configuração guiada, sincronização manual, atualização, 
     assert.ok(state.messages.some(m => m.text.includes('Verificação incompleta')));
     await run('dex.syncSource', dexNode);
     assert.ok(state.messages.some(m => m.text.includes('Não foi possível sincronizar')));
+    assert.match(String(tree.getTreeItem((await tree.getChildren(nodeFolder))[0]).description), /falha na sincronização/);
     state.pick.push(0);
     assert.equal(await run('dex.syncSources'), false);
     remoteFailure = false;
@@ -197,10 +198,85 @@ test('ativação, configuração guiada, sincronização manual, atualização, 
   }
 });
 
+test('Tree View mostra o estado real: falha de plugin, nova tentativa e reativação', async t => {
+  let badPlugin = true;
+  let releaseDownload: (() => void) | undefined;
+  let reachedDownload: (() => void) | undefined;
+  const reached = new Promise<void>(resolve => { reachedDownload = resolve; });
+  const proceed = new Promise<void>(resolve => { releaseDownload = resolve; });
+  let waitOnce = true;
+  t.mock.method(globalThis, 'fetch', async (url: string | URL | Request) => {
+    const request = String(url);
+    if (request.includes('/commits/') && waitOnce) {
+      waitOnce = false; reachedDownload!(); await proceed;
+    }
+    if (request.endsWith('/plugin/plugin.json') && badPlugin) return Response.json({ name: 'fixture', version: '1.0.0' });
+    return remoteResponse(url);
+  });
+  const manager = new WorkspaceConfigManager();
+  const context = { globalStorageUri: Uri.file(path.join(root, 'status-storage')) } as never;
+  const output = fake.window.createOutputChannel() as never;
+  let service = new SourceService(context, manager, output);
+  let tree = new SourcesTreeProvider(manager, service);
+  const source = { ...team, path: null, pluginPath: 'plugin' };
+  const folderNode = { kind: 'folder' as const, folder: workspace as never };
+  const row = async () => tree.getTreeItem((await tree.getChildren(folderNode))[0]);
+  const icon = async () => (await row()).iconPath as { id: string; color: { id: string } };
+  const refresh = () => { tree.dispose(); service.dispose(); service = new SourceService(context, manager, output); tree = new SourcesTreeProvider(manager, service); };
+  let events = 0;
+  const sub = tree.onDidChangeTreeData(() => { events++; });
+  try {
+    await manager.write(workspace as never, { version: 1, sources: [source] });
+    assert.equal((await icon()).id, 'circle-outline');
+    const syncing = service.syncSource(workspace as never, source.id);
+    const rejection = assert.rejects(syncing, /schema/);
+    await reached;
+    assert.equal((await icon()).id, 'sync~spin');
+    releaseDownload!();
+    await rejection;
+    assert.equal((await icon()).id, 'error');
+    assert.equal((await row()).contextValue, 'dexSourceEnabled');
+    assert.match(String((await row()).description), /falha na sincronização/);
+    assert.ok(events >= 2);
+    refresh();
+    assert.equal((await icon()).id, 'error');
+    badPlugin = false;
+    await service.syncSource(workspace as never, source.id);
+    assert.equal((await icon()).id, 'pass-filled');
+    assert.equal((await icon()).color.id, 'charts.green');
+    refresh();
+    assert.equal((await icon()).id, 'pass-filled');
+    // Failed update must not show green even when usable artifacts remain.
+    remoteCommit = 'b'.repeat(40);
+    badPlugin = true;
+    await assert.rejects(service.syncSource(workspace as never, source.id), /schema/);
+    assert.match(String((await row()).description), /versão anterior instalada/);
+    assert.equal((await icon()).id, 'warning');
+    assert.match(await read('.kiro/skills/plugin-skill/SKILL.md'), /plugin-skill/);
+    refresh();
+    assert.equal((await icon()).id, 'warning');
+    const results = await service.syncAll(workspace as never);
+    assert.equal(results[0].status, 'error');
+    assert.equal((await icon()).id, 'warning');
+    badPlugin = false;
+    await service.syncSource(workspace as never, source.id);
+    assert.equal((await icon()).id, 'pass-filled');
+    state.cancelNext = true;
+    await assert.rejects(service.syncSource(workspace as never, source.id));
+    assert.match(String((await row()).description), /cancelada/);
+    await manager.updateSourceEnabled(workspace as never, source.id, false);
+    await service.removeSourceSkills(workspace as never, [source.id]);
+    assert.equal((await icon()).id, 'circle-slash');
+    await manager.updateSourceEnabled(workspace as never, source.id, true);
+    assert.equal((await icon()).id, 'circle-outline');
+  } finally { sub.dispose(); tree.dispose(); service.dispose(); manager.dispose(); }
+});
+
 test('gerenciador e árvore tratam ausência, configuração inválida, eventos e isolamento entre workspaces', async () => {
   const global = folder(path.join(root, 'global'));
   const manager = new WorkspaceConfigManager(global as never);
-  const tree = new SourcesTreeProvider(manager);
+  const service = new SourceService({ globalStorageUri: Uri.file(path.join(root, 'storage')) } as never, manager, fake.window.createOutputChannel() as never);
+  const tree = new SourcesTreeProvider(manager, service);
   let changes = 0;
   const sub = tree.onDidChangeTreeData(() => { changes++; });
   try {
@@ -227,7 +303,7 @@ test('gerenciador e árvore tratam ausência, configuração inválida, eventos 
     await assert.rejects(manager.addDefaultSource(global as never), /confiável/);
     fake.workspace.workspaceFolders = [];
     assert.equal((await tree.getChildren()).length, 1);
-  } finally { sub.dispose(); tree.dispose(); manager.dispose(); }
+  } finally { sub.dispose(); tree.dispose(); service.dispose(); manager.dispose(); }
 });
 
 const validQuestionnaire = {
@@ -298,15 +374,19 @@ test('serviço rejeita conflito, mantém artefato local e não sincroniza worksp
     await manager.write(workspace as never, { version: 1, sources: [team] });
     await file('.kiro/skills/one/SKILL.md', 'local');
     await assert.rejects(service.syncSource(workspace as never, 'team'), /Conflito/);
+    assert.equal(await service.getSyncStatus(workspace as never, team), 'conflict');
     assert.equal(await read('.kiro/skills/one/SKILL.md'), 'local');
     await assert.rejects(service.syncSource(workspace as never, 'missing'), /não existe/);
     await fs.rm(path.join(workspace.uri.fsPath, '.kiro/skills/one'), { recursive: true });
     await service.syncSource(workspace as never, 'team');
     assert.equal((await service.checkUpdates(workspace as never)).updates.length, 0);
+    assert.equal(await service.getSyncStatus(workspace as never, team), 'synced');
+    assert.equal(await service.getSyncStatus(workspace as never, { ...team, ref: 'other' }), 'not-synced');
+    assert.equal(await service.getSyncStatus(folder(path.join(root, 'another')) as never, team), 'not-synced');
     fake.workspace.isTrusted = false;
     await assert.rejects(service.syncSource(workspace as never, 'team'), /não confiável/);
     assert.deepEqual(await service.checkUpdates(workspace as never), { updates: [], failures: [] });
-  } finally { manager.dispose(); }
+  } finally { service.dispose(); manager.dispose(); }
 });
 
 test('importação pessoal pelo comando não instala, confirma substituição e persiste entre ativações', async t => {

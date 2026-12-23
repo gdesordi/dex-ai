@@ -36,7 +36,7 @@ export function activate(context: vscode.ExtensionContext): void {
     outputChannel,
   );
   const sourcesTree = new SourcesTreeProvider(
-    workspaceConfigManager,
+    workspaceConfigManager, sourceService,
   );
   const sourceStates = new Map<string, SyncSource[]>();
   const configChangeSubscription = workspaceConfigManager.onDidChange(
@@ -521,6 +521,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     outputChannel,
     workspaceConfigManager,
+    sourceService,
     sourcesTree,
     sourcesView,
     openSourceRepositoryCommand,

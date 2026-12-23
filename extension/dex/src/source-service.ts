@@ -1,19 +1,90 @@
 import * as vscode from 'vscode';
 import * as os from 'node:os';
+import { createHash } from 'node:crypto';
 import { discoverAgentPlugin } from './agent-plugin';
 import { validateCatalog } from './catalog-validator';
 import { GitHubSourceError, GitHubSourceProvider } from './github-source';
 import { GitSourceProvider } from './git-source';
 import { SourceProvider } from './source-provider';
 import { SourceStorage } from './source-storage';
-import { SyncSource, SourceSyncResult } from './sync-types';
+import { SyncSource, SourceSyncResult, SyncStatus } from './sync-types';
 import { WorkspaceConfigManager } from './workspace-config';
 import { artifactDestination, resolveSkillsDestination, ArtifactKind } from './environment';
 import { applyManaged, DesiredEntry, fingerprint, ManagedState, readEntry, readState, readManagedEntry } from './managed-artifacts';
 import { validateCatalogMcp, serverBytes } from './mcp-composition';
 import { isSourceRevisionCurrent, sourceRevisionKey } from './source-revision';
 
-export class SourceService {
+type SourceAttempt = { identity: string; status: SyncStatus };
+
+export class SourceService implements vscode.Disposable {
+  private readonly statusEmitter = new vscode.EventEmitter<void>();
+  readonly onDidChangeStatus = this.statusEmitter.event;
+  private readonly attempts = new Map<string, SourceAttempt>();
+  dispose(): void { this.statusEmitter.dispose(); }
+
+  private attemptUri(folder: vscode.WorkspaceFolder, sourceId: string): vscode.Uri {
+    return vscode.Uri.joinPath(this.storage.getWorkspaceRoot(folder), `attempt-${this.revisionFileName()}-${sourceId}.json`);
+  }
+
+  private identity(source: SyncSource): string {
+    return createHash('sha256').update(sourceRevisionKey(source, '')).digest('hex');
+  }
+
+  private async recordAttempt(folder: vscode.WorkspaceFolder, source: SyncSource, status: SyncStatus): Promise<void> {
+    const uri = this.attemptUri(folder, source.id);
+    const attempt = { identity: this.identity(source), status };
+    this.attempts.set(uri.toString(), attempt);
+    this.statusEmitter.fire();
+    try {
+      await vscode.workspace.fs.createDirectory(this.storage.getWorkspaceRoot(folder));
+      await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(attempt)));
+      if (status !== 'syncing') this.attempts.delete(uri.toString());
+    } catch {
+      this.log(`Não foi possível salvar o estado de sincronização da fonte “${source.id}”.`);
+    }
+  }
+
+  async getSyncStatus(folder: vscode.WorkspaceFolder, source: SyncSource): Promise<SyncStatus> {
+    if (!source.enabled) return 'disabled';
+    try {
+      const uri = this.attemptUri(folder, source.id);
+      const live = this.attempts.get(uri.toString());
+      let attempt = live;
+      if (!attempt && await exists(uri)) {
+        attempt = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) as SourceAttempt;
+      }
+      const relevant = attempt?.identity === this.identity(source) ? attempt : undefined;
+      if (relevant?.status === 'syncing') return live ? 'syncing' : 'cancelled';
+      if (relevant?.status === 'cancelled' || relevant?.status === 'conflict' || relevant?.status === 'not-synced') return relevant.status;
+      const revisions = await this.readInstalledRevisions(folder);
+      if (relevant?.status === 'error') return revisions[source.id] ? 'stale-error' : 'error';
+      const metadata = await this.storage.readMetadata(folder, source.id);
+      if (!metadata || !isSourceRevisionCurrent(source, metadata, metadata.resolvedCommit) ||
+          revisions[source.id] !== sourceRevisionKey(source, metadata.resolvedCommit)) return 'not-synced';
+      return relevant?.status === 'warning' ? 'warning' : 'synced';
+    } catch { return 'error'; }
+  }
+
+  private async trackedSync<T extends SourceSyncResult | SourceSyncResult[]>(
+    folder: vscode.WorkspaceFolder, sources: SyncSource[], operation: () => Promise<T>,
+  ): Promise<T> {
+    for (const source of sources) await this.recordAttempt(folder, source, 'syncing');
+    try {
+      const result = await operation();
+      const results = Array.isArray(result) ? result : [result];
+      for (const source of sources) {
+        const item = results.find(item => item.sourceId === source.id);
+        await this.recordAttempt(folder, source, item?.status === 'synced' && item.message ? 'warning' : item?.status ?? 'error');
+      }
+      return result;
+    } catch (error) {
+      const status = error instanceof vscode.CancellationError ? 'cancelled' :
+        /^(Conflito:|Artefato duplicado:|Servidor MCP duplicado:)/.test(errorMessage(error)) ? 'conflict' : 'error';
+      for (const source of sources) await this.recordAttempt(folder, source, status);
+      throw error;
+    }
+  }
+
   private readonly githubProvider = new GitHubSourceProvider();
   private readonly gitProvider = new GitSourceProvider();
   private provider(source: SyncSource): SourceProvider {
@@ -39,49 +110,51 @@ export class SourceService {
   ): Promise<SourceSyncResult[]> {
     const { config } = await this.configs.read(folder);
     const enabled = config.sources.filter((source) => source.enabled);
-    const previous = await this.previousState(folder, config.sources);
-    this.log(
-      `Sincronização iniciada para “${folder.name}”: ${enabled.length} de ${config.sources.length} fonte(s) habilitada(s).`,
-    );
-    const results: SourceSyncResult[] = [];
-    await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: 'Dex: sincronizando fontes', cancellable: true },
-      async (progress, token) => {
-        const controller = new AbortController();
-        const cancellation = token.onCancellationRequested(() => controller.abort());
-        try {
-          for (const source of enabled) {
-            progress.report({ message: source.id });
-            try {
-              results.push(
-                await this.downloadAndInstall(folder, source, controller.signal),
-              );
-            } catch (error) {
-              if (controller.signal.aborted) {
-                throw new vscode.CancellationError();
+    return this.trackedSync(folder, enabled, async () => {
+      const previous = await this.previousState(folder, config.sources);
+      this.log(
+        `Sincronização iniciada para “${folder.name}”: ${enabled.length} de ${config.sources.length} fonte(s) habilitada(s).`,
+      );
+      const results: SourceSyncResult[] = [];
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: 'Dex: sincronizando fontes', cancellable: true },
+        async (progress, token) => {
+          const controller = new AbortController();
+          const cancellation = token.onCancellationRequested(() => controller.abort());
+          try {
+            for (const source of enabled) {
+              progress.report({ message: source.id });
+              try {
+                results.push(
+                  await this.downloadAndInstall(folder, source, controller.signal),
+                );
+              } catch (error) {
+                if (controller.signal.aborted) {
+                  throw new vscode.CancellationError();
+                }
+                this.logError(source, error);
+                results.push({
+                  sourceId: source.id,
+                  status: 'error',
+                  message: error instanceof Error ? error.message : String(error),
+                });
               }
-              this.logError(source, error);
-              results.push({
-                sourceId: source.id,
-                status: 'error',
-                message: error instanceof Error ? error.message : String(error),
-              });
             }
+          } finally {
+            cancellation.dispose();
           }
-        } finally {
-          cancellation.dispose();
-        }
-      },
-    );
-    this.log(`Compondo o destino de “${folder.name}” com ${enabled.length} fonte(s).`);
-    try {
-      await this.compose(folder, enabled, previous);
-    } catch (error) {
-      this.log(`Falha ao compor o destino: ${errorMessage(error)}`);
-      throw error;
-    }
-    this.log(`Sincronização de “${folder.name}” concluída.`);
-    return results;
+        },
+      );
+      this.log(`Compondo o destino de “${folder.name}” com ${enabled.length} fonte(s).`);
+      try {
+        await this.compose(folder, enabled, previous);
+      } catch (error) {
+        this.log(`Falha ao compor o destino: ${errorMessage(error)}`);
+        throw error;
+      }
+      this.log(`Sincronização de “${folder.name}” concluída.`);
+      return results;
+    });
   }
 
   async syncSource(
@@ -103,44 +176,46 @@ export class SourceService {
       throw new Error(`a fonte “${sourceId}” não existe na configuração`);
     }
 
-    this.log(`Sincronização individual iniciada para a fonte “${source.id}”.`);
-    const previous = await this.previousState(folder, config.sources);
+    return this.trackedSync(folder, [source], async () => {
+      this.log(`Sincronização individual iniciada para a fonte “${source.id}”.`);
+      const previous = await this.previousState(folder, config.sources);
 
-    const result = await vscode.window.withProgress(
-      {
-        location: vscode.ProgressLocation.Notification,
-        title: `Dex: sincronizando ${source.id}`,
-        cancellable: true,
-      },
-      async (_progress, token) => {
-        const controller = new AbortController();
-        const cancellation = token.onCancellationRequested(() => controller.abort());
-        try {
-          return await this.downloadAndInstall(folder, source, controller.signal);
-        } catch (error) {
-          if (controller.signal.aborted) {
-            throw new vscode.CancellationError();
+      const result = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: `Dex: sincronizando ${source.id}`,
+          cancellable: true,
+        },
+        async (_progress, token) => {
+          const controller = new AbortController();
+          const cancellation = token.onCancellationRequested(() => controller.abort());
+          try {
+            return await this.downloadAndInstall(folder, source, controller.signal);
+          } catch (error) {
+            if (controller.signal.aborted) {
+              throw new vscode.CancellationError();
+            }
+            this.logError(source, error);
+            throw error;
+          } finally {
+            cancellation.dispose();
           }
-          this.logError(source, error);
-          throw error;
-        } finally {
-          cancellation.dispose();
-        }
-      },
-    );
-
-    try {
-      await this.compose(
-        folder,
-        config.sources.filter((item) => item.enabled),
-        previous,
+        },
       );
-    } catch (error) {
-      this.log(`Falha ao compor o destino: ${errorMessage(error)}`);
-      throw error;
-    }
-    this.log(`Sincronização individual de “${source.id}” concluída.`);
-    return result;
+
+      try {
+        await this.compose(
+          folder,
+          config.sources.filter((item) => item.enabled),
+          previous,
+        );
+      } catch (error) {
+        this.log(`Falha ao compor o destino: ${errorMessage(error)}`);
+        throw error;
+      }
+      this.log(`Sincronização individual de “${source.id}” concluída.`);
+      return result;
+    });
   }
 
   async checkUpdates(
@@ -209,7 +284,18 @@ export class SourceService {
       const files = await readManagedEntry(this.destinationBase(folder), path);
       if (files) desired.set(path, { owner: entry.owner, files });
     }
-    return applyManaged(this.destinationBase(folder), this.stateUri(folder), previous, desired);
+    const removed = await applyManaged(this.destinationBase(folder), this.stateUri(folder), previous, desired);
+    const revisions = await this.readInstalledRevisions(folder);
+    for (const id of sourceIds) {
+      delete revisions[id];
+      const source = config.sources.find(item => item.id === id);
+      if (source) await this.recordAttempt(folder, source, 'not-synced');
+    }
+    const root = this.storage.getWorkspaceRoot(folder);
+    await vscode.workspace.fs.createDirectory(root);
+    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, this.revisionFileName()), new TextEncoder().encode(JSON.stringify(revisions)));
+    this.statusEmitter.fire();
+    return removed;
   }
 
   private async runExclusive<T>(
@@ -385,7 +471,7 @@ export class SourceService {
       { instructions, mcp },
     );
     this.log(`Fonte “${source.id}”: cache local atualizado.`);
-    return { sourceId: source.id, status: 'synced', metadata };
+    return { sourceId: source.id, status: 'synced', metadata, message: validated.warnings.length ? validated.warnings.join(' ') : undefined };
   }
 
   private log(message: string): void {

@@ -25,6 +25,8 @@ export type SyncStatus =
   | 'not-synced'
   | 'syncing'
   | 'synced'
+  | 'warning'
+  | 'cancelled'
   | 'disabled'
   | 'stale-error'
   | 'conflict'
