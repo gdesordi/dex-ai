@@ -55,9 +55,10 @@ Para desenvolver a extensão, use Node.js 24, conforme o `.nvmrc` na raiz.
 Para contribuir com o projeto, consulte o
 [guia de desenvolvimento](README.dev.md).
 
-Todo pull request para `main` deve definir em `extension/dex/package.json` uma
-versão estável da extensão maior que a versão presente na `main`. O pipeline
-valida essa condição mesmo quando o PR altera somente outros arquivos.
+Pull requests para `main` que alteram a extensão devem definir em
+`extension/dex/package.json` uma versão estável maior que a da main. Alterações
+exclusivas de catálogo, documentação fora da extensão ou `default-sources.json`
+não exigem nova versão. Todos os PRs executam os gates de qualidade e segurança.
 
 O histórico de mudanças do projeto está em [CHANGELOG.md](CHANGELOG.md).
 

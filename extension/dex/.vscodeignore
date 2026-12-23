@@ -5,3 +5,11 @@ tsconfig.json
 README.dev.md
 node_modules/**
 **/*.map
+
+# Arquivos de desenvolvimento/CI não são necessários no runtime.
+SECURITY.dev.md
+scripts/**
+coverage/**
+.nyc_output/**
+.c8rc.json
+out/test/**
