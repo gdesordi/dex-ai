@@ -156,3 +156,192 @@ test('baixa plugin raiz e rejeita links e submódulos do GitHub', async () => {
     await assert.rejects(provider(type, mode).download(source, undefined, undefined, '.', 'a'.repeat(40)), /entrada Git não suportada/);
   }
 });
+
+function fakeTiming() {
+  let clock = Date.UTC(2026, 11, 23, 12);
+  const waits: number[] = [];
+  return {
+    waits,
+    now: () => clock,
+    advance: (ms: number) => { clock += ms; },
+    wait: async (ms: number, signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      waits.push(ms);
+      clock += ms;
+    },
+  };
+}
+
+test('limite primário 403/429 aguarda reset, não consulta outras fontes e permite retomar', async () => {
+  for (const status of [403, 429]) {
+    const timing = fakeTiming();
+    const reset = timing.now() + 60 * 60_000;
+    let calls = 0;
+    const provider = new GitHubSourceProvider(async () => {
+      calls++;
+      if (calls === 1) return new Response('não exibir credencial fictícia', {
+        status, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset / 1000) },
+      });
+      return jsonResponse({ sha: 'e'.repeat(40) });
+    }, timing);
+    for (const item of [source, { ...source, id: 'other' }]) {
+      await assert.rejects(provider.resolveCommit(item), (error: unknown) =>
+        error instanceof GitHubSourceError && error.code === 'rate-limit' &&
+        error.retryAt === reset && /primário.*provider.*git/.test(error.message) &&
+        !error.message.includes('credencial fictícia'));
+    }
+    assert.equal(calls, 1);
+    assert.deepEqual(timing.waits, []);
+    timing.advance(60 * 60_000);
+    assert.equal(await provider.resolveCommit(source), 'e'.repeat(40));
+    assert.equal(calls, 2);
+  }
+});
+
+test('429 e 403 secundários respeitam Retry-After e recuperam sem nova configuração', async () => {
+  for (const status of [403, 429]) {
+    const timing = fakeTiming();
+    let calls = 0;
+    const provider = new GitHubSourceProvider(async () => {
+      if (++calls === 1) return new Response('secondary rate limit', {
+        status, headers: { 'retry-after': '2', 'x-ratelimit-remaining': '5' },
+      });
+      return jsonResponse({ sha: 'a'.repeat(40) });
+    }, timing);
+    assert.equal(await provider.resolveCommit(source), 'a'.repeat(40));
+    assert.deepEqual(timing.waits, [2000]);
+    assert.equal(calls, 2);
+  }
+});
+
+test('403 secundário sem cabeçalho espera pelo menos um minuto sem bloquear sincronização', async () => {
+  const timing = fakeTiming();
+  let calls = 0;
+  const provider = new GitHubSourceProvider(async () => {
+    calls++;
+    return new Response(JSON.stringify({ message: 'You have exceeded a secondary rate limit.' }), { status: 403 });
+  }, timing);
+  const start = timing.now();
+  await assert.rejects(provider.resolveCommit(source), (error: unknown) =>
+    error instanceof GitHubSourceError && error.code === 'rate-limit' && error.retryAt === start + 60_000 &&
+    /secundário/.test(error.message));
+  assert.equal(calls, 1);
+  assert.deepEqual(timing.waits, []);
+});
+
+test('limite de duas retentativas com backoff e cooldown após falhas repetidas', async () => {
+  const timing = fakeTiming();
+  let calls = 0;
+  const provider = new GitHubSourceProvider(async () => {
+    calls++;
+    return new Response('', { status: 429, headers: { 'retry-after': '1' } });
+  }, timing);
+  await assert.rejects(provider.resolveCommit(source), (error: unknown) =>
+    error instanceof GitHubSourceError && error.code === 'rate-limit');
+  assert.equal(calls, 3);
+  assert.deepEqual(timing.waits, [1000, 2000]);
+});
+
+test('autenticação e autorização comuns não são confundidas com limite e não vazam corpo', async () => {
+  for (const [status, code] of [[401, 'authentication'], [403, 'authorization'], [500, 'http']] as const) {
+    let calls = 0;
+    const provider = new GitHubSourceProvider(async () => {
+      calls++;
+      return new Response('segredo do corpo', { status, statusText: 'segredo do status' });
+    }, fakeTiming());
+    await assert.rejects(provider.resolveCommit(source), (error: unknown) =>
+      error instanceof GitHubSourceError && error.code === code && !error.message.includes('segredo'));
+    assert.equal(calls, 1);
+  }
+});
+
+test('cancelamento durante espera interrompe retries', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const timing = fakeTiming();
+  const provider = new GitHubSourceProvider(async () => {
+    calls++;
+    return new Response('', { status: 429, headers: { 'retry-after': '1' } });
+  }, { now: timing.now, wait: async (_ms, signal) => {
+    controller.abort();
+    signal?.throwIfAborted();
+  } });
+  await assert.rejects(provider.resolveCommit(source, controller.signal), { name: 'AbortError' });
+  assert.equal(calls, 1);
+});
+
+test('reutiliza árvore imutável por repositório e commit entre pastas', async () => {
+  const calls: string[] = [];
+  const provider = new GitHubSourceProvider(async input => {
+    const url = String(input);
+    calls.push(url);
+    return url.includes('/git/trees/') ? jsonResponse({ tree: [
+      { path: 'skills/alpha/SKILL.md', type: 'blob' },
+      { path: 'agents/reviewer.md', type: 'blob' },
+    ] }) : new Response('texto');
+  });
+  for (const path of ['skills', 'agents']) {
+    await provider.download(source, undefined, undefined, path, 'a'.repeat(40));
+  }
+  assert.equal(calls.filter(url => url.includes('/git/trees/')).length, 1);
+  await provider.download(source, undefined, undefined, 'skills', 'b'.repeat(40));
+  assert.equal(calls.filter(url => url.includes('/git/trees/')).length, 2);
+});
+
+test('cooldown no host raw não impede consulta à API', async () => {
+  const timing = fakeTiming();
+  const provider = new GitHubSourceProvider(async input => {
+    const url = String(input);
+    if (url.includes('/git/trees/')) return jsonResponse({ tree: [{ path: 'skills/alpha/SKILL.md', type: 'blob' }] });
+    if (url.includes('/commits/')) return jsonResponse({ sha: 'a'.repeat(40) });
+    return new Response('', { status: 429, headers: { 'retry-after': '120' } });
+  }, timing);
+  await assert.rejects(provider.download(source), (error: unknown) =>
+    error instanceof GitHubSourceError && error.code === 'rate-limit');
+  assert.equal(await provider.resolveCommit(source), 'a'.repeat(40));
+});
+
+test('não envia nova consulta após uma resposta bem-sucedida consumir a última requisição', async () => {
+  const timing = fakeTiming();
+  let calls = 0;
+  const reset = timing.now() + 3_600_000;
+  const provider = new GitHubSourceProvider(async () => {
+    calls++;
+    return new Response(JSON.stringify({ sha: 'a'.repeat(40) }), {
+      headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset / 1000) },
+    });
+  }, timing);
+  assert.equal(await provider.resolveCommit(source), 'a'.repeat(40));
+  await assert.rejects(provider.resolveCommit({ ...source, id: 'other' }), (error: unknown) =>
+    error instanceof GitHubSourceError && error.code === 'rate-limit' && error.retryAt === reset);
+  assert.equal(calls, 1);
+});
+
+test('serializa chamadas da API em sincronizações concorrentes', async () => {
+  let active = 0;
+  let peak = 0;
+  const provider = new GitHubSourceProvider(async () => {
+    active++;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    return jsonResponse({ sha: 'a'.repeat(40) });
+  });
+  await Promise.all([provider.resolveCommit(source), provider.resolveCommit({ ...source, id: 'other' })]);
+  assert.equal(peak, 1);
+});
+
+test('quando os dois cabeçalhos estão presentes aguarda o maior prazo', async () => {
+  const timing = fakeTiming();
+  let calls = 0;
+  const reset = timing.now() + 60_000;
+  const provider = new GitHubSourceProvider(async () => {
+    calls++;
+    return new Response('', { status: 429, headers: {
+      'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset / 1000), 'retry-after': '1',
+    } });
+  }, timing);
+  await assert.rejects(provider.resolveCommit(source), (error: unknown) =>
+    error instanceof GitHubSourceError && error.retryAt === reset);
+  assert.equal(calls, 1);
+});

@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.4.1] - 2026-12
+
+### Modificado
+
+- Git local passa a ser o provider padrão para todas as fontes, inclusive GitHub. A API pública fica disponível apenas com `provider: github` explícito.
+
+### Corrigido
+
+- Diferencia limites primário e secundário do GitHub de falhas de acesso, respeita os prazos de nova tentativa e reduz consultas redundantes.
+- Informa verificações incompletas e permite retomar a sincronização da fonte cadastrada sem adicioná-la novamente (#37).
+
 ## [3.4.0] - 2026-12
 
 ### Adicionado
